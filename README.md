@@ -43,17 +43,31 @@ The supported model is the **SCD921** (product id `kzm54lhabeeucq5a`). The SCD92
 
 ## Installation
 
-You need Home Assistant 2026.2 or later, Docker for the bridge, and your Baby Monitor+ account.
+You need Home Assistant 2026.2 or later and your Baby Monitor+ account. There are two parts: the **integration**, and the **video bridge**, which only the camera needs.
 
 ### 1. Integration
 
-1. In HACS, open **⋮ → Custom repositories**, add the address of this repository with the type *Integration*, and install it.
+[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Edocsil90&repository=avent-scd921&category=integration)
+
+1. Use the button, or open **⋮ → Custom repositories** in HACS and add `https://github.com/Edocsil90/avent-scd921` with the type *Integration*. Install it.
 2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and choose **Philips Avent SCD921**.
+3. Go to **Settings → Devices & services → Add integration** and choose **Philips Avent SCD921**. The setup asks for the [application credentials](#application-credentials) and for your account.
 
 Without HACS, copy `custom_components/avent_scd921` to the `custom_components` folder of your configuration.
 
-### 2. Video bridge
+### 2. Video bridge on Home Assistant OS
+
+[![Add the app repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FEdocsil90%2Favent-scd921)
+
+1. Use the button, or go to **Settings → Apps → Install app → ⋮ → Repositories** and add `https://github.com/Edocsil90/avent-scd921`.
+2. Install **Philips Avent SCD921 Bridge**. Your machine builds it, which takes a few minutes.
+3. Start it, and turn on **Start on boot** and **Watchdog**.
+
+There is nothing to configure. The log says `serving a monitor` when it works.
+
+### 2. Video bridge with Docker
+
+For Home Assistant Container, or to run the bridge on another machine such as a NAS. It needs a 64-bit Intel, AMD or ARM processor.
 
 ```bash
 git clone https://github.com/Edocsil90/avent-scd921.git
@@ -63,27 +77,20 @@ docker compose up -d --build
 docker compose logs -f avent-bridge
 ```
 
-The bridge waits for `.avent_bridge_state.json`, which the integration creates, and picks up changes by itself.
+The bridge waits for `.avent_bridge_state.json`, which the integration creates, and picks up changes by itself. For a test installation with Home Assistant included: `docker compose --profile homeassistant up -d --build`.
 
-### Proxmox
+**On another machine,** the bridge reads the configuration folder over the network. With Home Assistant OS, install the *Samba share* app and mount its `config` share, as root:
 
-**Home Assistant Container in an LXC.** This is the simplest case: run the bridge in the same LXC, with `HA_CONFIG` pointing to the configuration folder. The LXC needs `nesting=1` for Docker. For a test installation with everything included: `docker compose --profile homeassistant up -d --build`.
+```bash
+mkdir -p /opt/homeassistant/config
+# /root/.ha-smb holds username=... and password=..., with mode 600
+echo '//HA_IP/config /opt/homeassistant/config cifs credentials=/root/.ha-smb,uid=0,gid=0,file_mode=0600,dir_mode=0700,ro,_netdev,nofail 0 0' >> /etc/fstab
+mount -a
+```
 
-**Home Assistant OS in a VM.** The bridge runs in a separate LXC and reads the configuration folder over Samba:
+Then set **Address of the video bridge** in the options of the integration to the IP address of that machine, and let it start after Home Assistant. File system notifications do not cross a network share, so the bridge also checks the file every 15 seconds.
 
-1. Install the *Samba share* add-on in Home Assistant.
-2. Mount the share on the Proxmox host, because an unprivileged LXC cannot do it:
-   ```bash
-   mkdir -p /mnt/ha-config
-   # /root/.ha-smb holds username=... and password=..., with mode 600
-   echo '//HA_IP/config /mnt/ha-config cifs credentials=/root/.ha-smb,uid=100000,gid=100000,file_mode=0600,dir_mode=0700,ro,_netdev 0 0' >> /etc/fstab
-   mount /mnt/ha-config
-   pct set LXC_ID -mp0 /mnt/ha-config,mp=/opt/homeassistant/config,ro=1
-   ```
-   `uid=100000` is how the host sees root in an unprivileged LXC; for a privileged one use `uid=0,gid=0`.
-3. In the options of the integration, set **Address of the video bridge** to the IP address of the LXC.
-
-File system notifications do not cross a network share, so the bridge also checks the file every 15 seconds.
+**On Proxmox,** prefer a small VM to an LXC: recent versions of Docker can fail to start containers in an unprivileged LXC.
 
 ## Configuration
 
@@ -97,7 +104,12 @@ The cloud only accepts requests signed with the credentials of the mobile applic
 | Signing key | `{package}_{certificate SHA-256}_{embedded key}_{app secret}` |
 | Channel key | `chKey`, 8 characters |
 
-The aventproxy project explains what they are and how to get them from the application: see its [extractor](https://github.com/thekoma/aventproxy/tree/main/tools/apk-key-extractor) and its [API notes](https://github.com/thekoma/aventproxy/blob/main/TUYA_API_RE.md).
+They belong to the Baby Monitor+ app and are the same for all its users. They are not in this repository because they are not ours to distribute. The [aventproxy](https://github.com/thekoma/aventproxy) project documents them:
+
+1. **App key and signing key:** its [key extractor](https://github.com/thekoma/aventproxy/tree/main/tools/apk-key-extractor) reads them from the APK of the app, on any computer with Docker. Copy `app_key` and `signing_key` from the file it writes.
+2. **Channel key:** the extractor does not return it. aventproxy lists the value among its [constants](https://github.com/thekoma/aventproxy/blob/main/custom_components/philips_avent/const.py), together with the other two.
+
+You only do this once.
 
 ### Account
 
@@ -185,8 +197,8 @@ actions:
 | "The cloud refused the application credentials" | The three credentials, without spaces; the signing key has four parts joined with `_` |
 | "This account does not exist in the chosen region" | The region and the calling code the account was created with |
 | Everything goes through the cloud | Home Assistant and the monitor have to be on the same network, with UDP ports 6666 and 6667 open for discovery. Otherwise, set the IP address in the options |
-| No video | `docker compose logs avent-bridge`; `AVENT_LOG_LEVEL=debug` in `.env` gives more detail |
-| `path=relay` in the log | The bridge cannot reach the monitor directly: check `network_mode: host` and the client isolation of your Wi-Fi |
+| No video | The log of the app, or `docker compose logs avent-bridge`. For more detail, set the log level to `debug` in the options of the app or in `.env` |
+| `path=relay` in the log | The bridge cannot reach the monitor directly: check that both are on the same network, and the client isolation of your Wi-Fi |
 | Alerts that never arrive | The detection switches have to be on |
 
 To report a problem, attach the file from **⋮ → Download diagnostics** on the device page. Keys, session, account and addresses are removed from it.
@@ -195,12 +207,12 @@ To report a problem, attach the file from **⋮ → Download diagnostics** on th
 
 - `.avent_bridge_state.json` holds a live session of your account. Only its owner can read it, but it is also part of the Home Assistant backups.
 - RTSP protects the password (Digest) but does not encrypt the video. Do not open port 38554 to the internet.
-- The container runs without capabilities and on a read-only file system, and sees the Home Assistant configuration folder read-only.
+- The bridge sees the Home Assistant configuration folder read-only. With Docker Compose it also runs without capabilities and on a read-only file system.
 
 ## Removal
 
 1. In **Settings → Devices & services**, delete the integration. This erases the session from the disk.
-2. `docker compose down --rmi local`
+2. Uninstall the bridge app, or run `docker compose down --rmi local`.
 3. Remove the integration in HACS and restart Home Assistant.
 
 ## Development

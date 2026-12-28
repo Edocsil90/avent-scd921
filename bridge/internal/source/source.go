@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -85,7 +86,9 @@ func (s *Source) api() (*webrtc.API, error) {
 	setting.SetIncludeLoopbackCandidate(s.Loopback)
 	setting.SetInterfaceFilter(func(name string) bool {
 		// The monitor cannot reach the networks of the containers.
-		return !strings.HasPrefix(name, "docker") && !strings.HasPrefix(name, "br-") && !strings.HasPrefix(name, "veth")
+		return !slices.ContainsFunc([]string{"docker", "hassio", "br-", "veth"}, func(prefix string) bool {
+			return strings.HasPrefix(name, prefix)
+		})
 	})
 	return webrtc.NewAPI(
 		webrtc.WithMediaEngine(media),

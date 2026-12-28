@@ -4,9 +4,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-ARG TARGETOS TARGETARCH TARGETVARIANT VERSION=dev
+ARG TARGETOS TARGETARCH TARGETVARIANT BUILD_VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
-    go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /avent-bridge .
+    go build -trimpath -ldflags="-s -w -X main.version=$BUILD_VERSION" -o /avent-bridge .
 
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net"
@@ -24,6 +25,28 @@ func setting(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// applyOptions takes over the options of the Home Assistant app, which the
+// Supervisor writes to a file. The bridge runs without that file elsewhere.
+func applyOptions(path string) error {
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var options struct {
+		LogLevel string `json:"log_level"`
+	}
+	if err := json.Unmarshal(data, &options); err != nil {
+		return fmt.Errorf("the options of the app: %w", err)
+	}
+	if options.LogLevel != "" {
+		return os.Setenv("AVENT_LOG_LEVEL", options.LogLevel)
+	}
+	return nil
 }
 
 func main() {
@@ -50,6 +73,9 @@ func main() {
 }
 
 func run(address string) error {
+	if err := applyOptions(os.Getenv("AVENT_OPTIONS_FILE")); err != nil {
+		return err
+	}
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(setting("AVENT_LOG_LEVEL", "info"))); err != nil {
 		return fmt.Errorf("AVENT_LOG_LEVEL: %w", err)

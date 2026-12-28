@@ -1,0 +1,28 @@
+# The bridge as a Home Assistant app. The Supervisor builds it from the
+# Dockerfile next to this file, so a change of the bridge needs a new version
+# here to reach the users.
+name: Philips Avent SCD921 Bridge
+version: "0.1.0"
+slug: avent_scd921_bridge
+description: Video of the Philips Avent SCD921 baby monitor, for its integration
+url: https://github.com/Edocsil90/avent-scd921
+arch:
+  - amd64
+  - aarch64
+startup: services
+boot: auto
+init: false
+# WebRTC needs the real addresses of the machine to reach the monitor directly.
+host_network: true
+watchdog: "tcp://[HOST]:38554"
+map:
+  # Read-only: the integration writes the state file, the bridge only reads it.
+  - type: homeassistant_config
+    read_only: true
+environment:
+  AVENT_STATE_FILE: /homeassistant/.avent_bridge_state.json
+  AVENT_OPTIONS_FILE: /data/options.json
+options:
+  log_level: info
+schema:
+  log_level: list(debug|info|warn|error)

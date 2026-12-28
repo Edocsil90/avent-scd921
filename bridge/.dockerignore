@@ -1,6 +1,10 @@
 Dockerfile
 .dockerignore
 avent-bridge
+*.md
+*.yaml
+*.png
+translations
 **/*_test.go
 **/testdata
 internal/fake

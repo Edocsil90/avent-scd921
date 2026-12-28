@@ -1,0 +1,4 @@
+configuration:
+  log_level:
+    name: Nível de registo
+    description: Escolha "debug" para investigar um problema.
