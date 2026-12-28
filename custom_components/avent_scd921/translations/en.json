@@ -11,7 +11,7 @@
         },
         "data_description": {
           "app_key": "The application key, 20 characters.",
-          "signing_key": "The complete key: package name, certificate SHA-256, embedded key and app secret, joined with underscores.",
+          "signing_key": "The complete key: package name, certificate SHA-256, embedded key and app secret, joined with underscores. Quotes, spaces and line breaks are removed.",
           "ch_key": "The channel key of the application, 8 characters."
         }
       },
@@ -45,7 +45,7 @@
       },
       "device": {
         "title": "Choose the monitor",
-        "description": "The account has several devices, or one this integration does not recognise as an SCD921.",
+        "description": "The account has several devices, or one this integration does not recognise.",
         "data": {
           "device": "Monitor"
         },
@@ -145,6 +145,9 @@
             "name": "Last alert"
           }
         }
+      },
+      "baby_present": {
+        "name": "Baby in crib"
       }
     },
     "camera": {
@@ -173,6 +176,42 @@
       },
       "wifi_signal": {
         "name": "Wi-Fi signal"
+      },
+      "breathing_rate": {
+        "name": "Breathing rate"
+      },
+      "sleep_stage": {
+        "name": "Sleep stage",
+        "state": {
+          "awake": "Awake",
+          "light": "Light sleep",
+          "deep": "Deep sleep",
+          "out": "Out of bed",
+          "settling": "Settling"
+        }
+      },
+      "sleep_session": {
+        "name": "Sleep session",
+        "state_attributes": {
+          "session_start": {
+            "name": "Start"
+          },
+          "awake_seconds": {
+            "name": "Awake (seconds)"
+          },
+          "light_seconds": {
+            "name": "Light sleep (seconds)"
+          },
+          "deep_seconds": {
+            "name": "Deep sleep (seconds)"
+          },
+          "out_seconds": {
+            "name": "Out of bed (seconds)"
+          },
+          "settling_seconds": {
+            "name": "Settling (seconds)"
+          }
+        }
       }
     },
     "switch": {
@@ -184,6 +223,12 @@
       },
       "sound_detection": {
         "name": "Sound detection"
+      },
+      "cry_detection": {
+        "name": "Cry detection"
+      },
+      "senseiq": {
+        "name": "SenseIQ"
       }
     }
   },

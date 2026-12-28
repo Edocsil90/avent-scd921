@@ -11,7 +11,7 @@
         },
         "data_description": {
           "app_key": "A chave da aplicação, com 20 caracteres.",
-          "signing_key": "A chave completa: nome do pacote, SHA-256 do certificado, chave embutida e segredo da aplicação, unidos por sublinhados.",
+          "signing_key": "A chave completa: nome do pacote, SHA-256 do certificado, chave embutida e segredo da aplicação, unidos por sublinhados. As aspas, os espaços e as mudanças de linha são retirados.",
           "ch_key": "A chave de canal da aplicação, com 8 caracteres."
         }
       },
@@ -45,7 +45,7 @@
       },
       "device": {
         "title": "Escolher o intercomunicador",
-        "description": "A conta tem vários dispositivos, ou um que esta integração não reconhece como SCD921.",
+        "description": "A conta tem vários dispositivos, ou um que esta integração não reconhece.",
         "data": {
           "device": "Intercomunicador"
         },
@@ -145,6 +145,9 @@
             "name": "Último alerta"
           }
         }
+      },
+      "baby_present": {
+        "name": "Bebé no berço"
       }
     },
     "camera": {
@@ -173,6 +176,42 @@
       },
       "wifi_signal": {
         "name": "Sinal Wi-Fi"
+      },
+      "breathing_rate": {
+        "name": "Ritmo respiratório"
+      },
+      "sleep_stage": {
+        "name": "Fase do sono",
+        "state": {
+          "awake": "Acordado",
+          "light": "Sono leve",
+          "deep": "Sono profundo",
+          "out": "Fora da cama",
+          "settling": "A adormecer"
+        }
+      },
+      "sleep_session": {
+        "name": "Sessão de sono",
+        "state_attributes": {
+          "session_start": {
+            "name": "Início"
+          },
+          "awake_seconds": {
+            "name": "Acordado (segundos)"
+          },
+          "light_seconds": {
+            "name": "Sono leve (segundos)"
+          },
+          "deep_seconds": {
+            "name": "Sono profundo (segundos)"
+          },
+          "out_seconds": {
+            "name": "Fora da cama (segundos)"
+          },
+          "settling_seconds": {
+            "name": "A adormecer (segundos)"
+          }
+        }
       }
     },
     "switch": {
@@ -184,6 +223,12 @@
       },
       "sound_detection": {
         "name": "Deteção de som"
+      },
+      "cry_detection": {
+        "name": "Deteção de choro"
+      },
+      "senseiq": {
+        "name": "SenseIQ"
       }
     }
   },

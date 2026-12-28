@@ -33,6 +33,7 @@ from .const import (
     CONF_LOCAL_KEY,
     CONF_MQTT_HOST,
     CONF_PARTNER,
+    CONF_PRODUCT_ID,
     CONF_SID,
     CONF_TRACK_IDS,
     DOMAIN,
@@ -40,12 +41,18 @@ from .const import (
     DPS_LULLABY_CURRENT,
     DPS_LULLABY_PLAY,
     DPS_LULLABY_STATE,
+    DPS_SENSEIQ_STATUS,
+    DPS_SENSEIQ_SWITCH,
+    DPS_SLEEP_SESSION,
     LULLABIES,
     LULLABY_BIZ_CODE,
+    LULLABY_FALLBACK_BLOCKS,
     LULLABY_ID_BLOCKS,
     RSSI_INTERVAL,
+    SENSEIQ_PRODUCT_IDS,
     UPDATE_INTERVAL,
 )
+from .senseiq import SenseIqTracker, SleepStage, Status
 from .tuya_lan import LanError, TuyaLanClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,6 +112,7 @@ class AventCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.rssi: int | None = None
         self._rssi_read_at: float | None = None
         self._tracks_read = False
+        self.senseiq = SenseIqTracker()
         self._alerts = AlertDetector()
         self._alert_listeners: list[Callable[[Alert], None]] = []
         self._local_until: dict[str, float] = {}
@@ -220,7 +228,9 @@ class AventCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._cloud_seen = polled
         now = time.monotonic()
         fresh = {k: v for k, v in polled.items() if self._local_until.get(k, 0) <= now}
-        return {**(self.data or {}), **fresh}
+        data = {**(self.data or {}), **fresh}
+        self._read_senseiq(data, pushed=False)
+        return data
 
     async def _refresh_rssi(self) -> None:
         now = time.monotonic()
@@ -296,7 +306,41 @@ class AventCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Not async_set_updated_data: it would push back the next poll, and with
         # it the alerts only the cloud reports.
         self.data = {**(self.data or {}), **dps}
+        self._read_senseiq(self.data, pushed=DPS_SENSEIQ_STATUS in dps)
         self.async_update_listeners()
+
+    # --- SenseIQ ---------------------------------------------------------------
+
+    @property
+    def has_senseiq(self) -> bool:
+        """Whether the monitor tracks sleep and breathing."""
+        return (
+            self.config_entry.data[CONF_PRODUCT_ID] in SENSEIQ_PRODUCT_IDS
+            or DPS_SENSEIQ_STATUS in self.data
+        )
+
+    @callback
+    def _read_senseiq(self, data: dict[str, Any], *, pushed: bool) -> None:
+        self.senseiq.update(
+            data.get(DPS_SENSEIQ_STATUS),
+            data.get(DPS_SLEEP_SESSION),
+            time.time(),
+            pushed=pushed,
+        )
+
+    @property
+    def senseiq_status(self) -> Status | None:
+        """What SenseIQ sees now, None while it is off or unknown."""
+        if self.data.get(DPS_SENSEIQ_SWITCH) is False:
+            return None
+        return self.senseiq.status(time.time(), local=self.lan.connected)
+
+    @property
+    def sleep_stage(self) -> SleepStage | None:
+        """The stage of the current session, None without one."""
+        if self.data.get(DPS_SENSEIQ_SWITCH) is False:
+            return None
+        return self.senseiq.stage(time.time(), local=self.lan.connected)
 
     # --- Alerts ----------------------------------------------------------------
 
@@ -361,7 +405,10 @@ class AventCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             [first + step * index for index in range(len(LULLABIES))]
             for first, step in LULLABY_ID_BLOCKS
         ]
-        return next((ids for ids in blocks if reported in ids), blocks[0])
+        fallback = LULLABY_FALLBACK_BLOCKS.get(
+            self.config_entry.data[CONF_PRODUCT_ID], 0
+        )
+        return next((ids for ids in blocks if reported in ids), blocks[fallback])
 
     async def async_play_track(self, number: int) -> None:
         """Play a lullaby by its number, 1 to 15."""

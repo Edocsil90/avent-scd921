@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 import logging
+import re
 import secrets
 from typing import Any
 
@@ -72,9 +73,9 @@ from .const import (
     DEFAULT_RTSP_PORT,
     DEFAULT_SNAPSHOT_INTERVAL,
     DOMAIN,
+    PRODUCT_MODELS,
     REGION_COUNTRY_CODES,
     REGION_HOSTS,
-    SCD921_PRODUCT_IDS,
     US_REGION_COUNTRIES,
 )
 from .coordinator import session_data
@@ -181,7 +182,7 @@ class AventConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for the credentials of the mobile application."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            values = {key: value.strip() for key, value in user_input.items()}
+            values = {key: _clean(value) for key, value in user_input.items()}
             # {package}_{certificate}_{embedded key}_{app secret}
             if values[CONF_SIGNING_KEY].count("_") >= 3:
                 self._data.update(values)
@@ -410,7 +411,7 @@ class AventConfigFlow(ConfigFlow, domain=DOMAIN):
         matching = {
             device_id: record
             for device_id, record in devices.items()
-            if record.get("productId") in SCD921_PRODUCT_IDS
+            if record.get("productId") in PRODUCT_MODELS
         }
         self._devices = {
             device_id: record
@@ -443,8 +444,13 @@ class AventConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _clean(value: str) -> str:
+    """Drop what surrounds a key that was copied from a file, over several lines."""
+    return re.sub(r"[\s\"'()]+", "", value)
+
+
 def _name(record: dict[str, Any]) -> str:
-    return str(record.get("name") or record.get("deviceName") or "Philips Avent SCD921")
+    return str(record.get("name") or record.get("deviceName") or "Philips Avent")
 
 
 class AventOptionsFlow(OptionsFlowWithReload):

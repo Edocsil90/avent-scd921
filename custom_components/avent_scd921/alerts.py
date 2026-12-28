@@ -5,8 +5,8 @@ These monitors have two ways of reporting an alert:
 * data points 141 and 250 take a fixed text. An SCD921/26 on firmware 1.4.0 does
   this. The text carries no time and stays in the cloud after the alert, so only
   a push from the monitor, or a change between two polls, is news;
-* data point 212 takes a record, base64 JSON, with a command and a time. Other
-  firmware of the same family does this. The time tells old from new.
+* data point 212 takes a record, base64 JSON, with a command and a time. The
+  Premium monitors and other firmware do this. The time tells old from new.
 """
 
 from __future__ import annotations

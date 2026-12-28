@@ -1,6 +1,6 @@
-# Philips Avent SCD921 for Home Assistant
+# Philips Avent SCD971 and SCD921 for Home Assistant
 
-A Home Assistant integration (HACS) and a video bridge for the **Philips Avent Connected Baby Monitor SCD921**. They bring the camera, the temperature and the alerts into Home Assistant, and control the night light, the lullabies and privacy mode, over the local network whenever possible.
+A Home Assistant integration (HACS) and a video bridge for the **Philips Avent Connected Baby Monitors SCD971 and SCD921**. They bring the camera, the temperature and the alerts into Home Assistant, and control the night light, the lullabies and privacy mode, over the local network whenever possible.
 
 The interface is available in English and Portuguese.
 
@@ -8,7 +8,7 @@ The interface is available in English and Portuguese.
 > This is an unofficial project, not affiliated with Philips or Tuya. **It does not replace the parent unit or the supervision of an adult.** An alert can arrive late or not at all.
 
 > [!NOTE]
-> Version 0.1.0. It has been tested with a **simulated** cloud, MQTT broker and monitor, and not yet with a real SCD921. If you have one, reports are welcome.
+> Version 0.2.0. On a real **SCD971/26** (firmware 1.5.0), signing in, the temperature, the state of the monitor and the video work. Local control, the alerts, the lullabies and SenseIQ have only been tested against a **simulated** monitor so far. Nobody has tried a real SCD921 yet. Reports are welcome.
 
 ## What you get
 
@@ -23,13 +23,30 @@ The interface is available in English and Portuguese.
 | Sound detection, Motion detection | Turn on the detectors of the monitor | 139, 134 |
 | Sound or crying, Motion | Alerts, with a configurable cooldown | 141, 250, 212 |
 
-The supported model is the **SCD921** (product id `kzm54lhabeeucq5a`). The SCD923 and SCD973 share this id and may work, but this project does not target them; for those there is [aventproxy](https://github.com/thekoma/aventproxy).
+Monitors with **SenseIQ**, such as the SCD971, also get:
+
+| Entity | What it does | Data point |
+|---|---|---|
+| Baby in crib | Whether SenseIQ sees the baby | 3 |
+| Breathing rate | Breaths per minute | 3 |
+| Sleep stage | Awake, light sleep, deep sleep, out of bed, settling | 4 |
+| Sleep session | Length of the current or the last session, with the time in each stage | 4 |
+| Cry detection, SenseIQ | Turn these functions of the monitor on or off | 12, 1 |
+
+### Supported models
+
+| Product id | Models | Status |
+|---|---|---|
+| `7d9t0rygsm7ztnww` | SCD971, SCD973, SCD974 | Used with an SCD971/26 |
+| `kzm54lhabeeucq5a` | SCD921, SCD923 | Not tried on a real monitor |
+
+Models that share a product id look the same to the integration. For other models there is [aventproxy](https://github.com/thekoma/aventproxy).
 
 ## How it works
 
 ```
                     ┌──────────────── Home Assistant ────────────────┐
- SCD921 ◄─ TCP 6668 ┤ avent_scd921 integration ─► .avent_bridge_state.json
+ monitor ◄ TCP 6668 ┤ avent_scd921 integration ─► .avent_bridge_state.json
    │                └──────▲──────────────────────────────┬──────────┘
    │                       │ RTSP :38554                  │ fsnotify
    └── WebRTC (H.264) ──► avent-bridge ◄──────────────────┘
@@ -51,7 +68,7 @@ You need Home Assistant 2026.2 or later and your Baby Monitor+ account. There ar
 
 1. Use the button, or open **⋮ → Custom repositories** in HACS and add `https://github.com/Edocsil90/avent-scd921` with the type *Integration*. Install it.
 2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and choose **Philips Avent SCD921**. The setup asks for the [application credentials](#application-credentials) and for your account.
+3. Go to **Settings → Devices & services → Add integration** and choose **Philips Avent SCD971/SCD921**. The setup asks for the [application credentials](#application-credentials) and for your account.
 
 Without HACS, copy `custom_components/avent_scd921` to the `custom_components` folder of your configuration.
 
@@ -60,7 +77,7 @@ Without HACS, copy `custom_components/avent_scd921` to the `custom_components` f
 [![Add the app repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FEdocsil90%2Favent-scd921)
 
 1. Use the button, or go to **Settings → Apps → Install app → ⋮ → Repositories** and add `https://github.com/Edocsil90/avent-scd921`.
-2. Install **Philips Avent SCD921 Bridge**. Your machine builds it, which takes a few minutes.
+2. Install **Philips Avent SCD971/SCD921 Bridge**. Your machine builds it, which takes a few minutes.
 3. Start it, and turn on **Start on boot** and **Watchdog**.
 
 There is nothing to configure. The log says `serving a monitor` when it works.
@@ -92,6 +109,14 @@ Then set **Address of the video bridge** in the options of the integration to th
 
 **On Proxmox,** prefer a small VM to an LXC: recent versions of Docker can fail to start containers in an unprivileged LXC.
 
+### Monitor and Home Assistant on different VLANs
+
+1. Give the monitor a fixed IP address.
+2. If your firewall separates the networks, allow traffic from Home Assistant (and from the bridge, if it runs elsewhere) to the monitor, on all ports, together with the return traffic. The video uses changing UDP ports.
+3. Set **IP address of the monitor** in the options of the integration, because automatic discovery does not cross networks.
+
+Never open a port to the internet for this.
+
 ## Configuration
 
 ### Application credentials
@@ -109,7 +134,9 @@ They belong to the Baby Monitor+ app and are the same for all its users. They ar
 1. **App key and signing key:** its [key extractor](https://github.com/thekoma/aventproxy/tree/main/tools/apk-key-extractor) reads them from the APK of the app, on any computer with Docker. Copy `app_key` and `signing_key` from the file it writes.
 2. **Channel key:** the extractor does not return it. aventproxy lists the value among its [constants](https://github.com/thekoma/aventproxy/blob/main/custom_components/philips_avent/const.py), together with the other two.
 
-You only do this once.
+You only do this once. The setup removes quotes, spaces and line breaks, so a key that spans several lines can be pasted as it is.
+
+**Is my account safe?** These credentials identify the app, not a person, and give no access to an account. Your e-mail address, your password and the verification code do that, and Home Assistant sends them only to the cloud the app itself uses. What you have to protect is on your own machine: see [Security](#security).
 
 ### Account
 
@@ -181,9 +208,12 @@ actions:
 
 ## Limitations
 
+- **SenseIQ is not a medical device**, and neither is this integration. Never rely on the breathing rate or on *Baby in crib* for the safety of a child.
+- **Baby in crib turns off after a minute of silence** when the monitor is connected locally: it stops reporting when the baby leaves, instead of saying so.
+
 - **Watching the camera can interrupt a lullaby.** aventproxy found that a WebRTC session pauses the lullaby that is playing. Pictures on dashboards open a session too: raise the *snapshot interval* if this bothers you.
-- **Repeated alerts can get lost without the local connection.** The SCD921 reports alerts as a fixed text without a time, and the cloud keeps that text. If alerts only arrive through the cloud, a second one looks the same as the first.
-- **Crying and sound are not told apart** on firmware 1.4.0: both arrive as sound. The `alert_type` attribute says `cry` if the firmware does.
+- **Repeated alerts can get lost without the local connection.** Some monitors, among them the SCD921, report alerts as a fixed text without a time, and the cloud keeps that text. If alerts only arrive through the cloud, a second one looks the same as the first.
+- **Not every monitor tells crying from other sounds.** The `alert_type` attribute says `cry` when it does. On monitors with SenseIQ, turn on *Cry detection*.
 - **The Wi-Fi signal may never change.** Several models always return −75 dBm.
 - **Only the local protocols 3.3 and 3.4.** If the monitor announces 3.5, the log says so and everything goes through the cloud.
 - **Video needs the cloud** to start, though not to continue.
@@ -199,9 +229,9 @@ actions:
 | Everything goes through the cloud | Home Assistant and the monitor have to be on the same network, with UDP ports 6666 and 6667 open for discovery. Otherwise, set the IP address in the options |
 | No video | The log of the app, or `docker compose logs avent-bridge`. For more detail, set the log level to `debug` in the options of the app or in `.env` |
 | `path=relay` in the log | The bridge cannot reach the monitor directly: check that both are on the same network, and the client isolation of your Wi-Fi |
-| Alerts that never arrive | The detection switches have to be on |
+| Alerts that never arrive | The detection switches have to be on: *Motion detection*, *Sound detection* and *Cry detection* |
 
-To report a problem, attach the file from **⋮ → Download diagnostics** on the device page. Keys, session, account and addresses are removed from it.
+To report a problem, attach the file from **⋮ → Download diagnostics** on the device page. Keys, session, account, addresses and sleep data are removed from it.
 
 ## Security
 

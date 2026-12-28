@@ -1,4 +1,4 @@
-"""Sound and motion alerts."""
+"""Sound and motion alerts, and the presence of the baby."""
 
 from __future__ import annotations
 
@@ -56,6 +56,8 @@ async def async_setup_entry(
     async_add_entities(
         AventAlertSensor(coordinator, item, cooldown) for item in ALERT_SENSORS
     )
+    if coordinator.has_senseiq:
+        async_add_entities([AventPresenceSensor(coordinator, "baby_present")])
 
 
 class AventAlertSensor(AventEntity, BinarySensorEntity):
@@ -115,3 +117,15 @@ class AventAlertSensor(AventEntity, BinarySensorEntity):
         self._cancel_timer = None
         self._attr_is_on = False
         self.async_write_ha_state()
+
+
+class AventPresenceSensor(AventEntity, BinarySensorEntity):
+    """On while SenseIQ sees the baby in the crib."""
+
+    _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the baby is in view."""
+        status = self.coordinator.senseiq_status
+        return status.present if status else None

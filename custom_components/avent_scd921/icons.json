@@ -1,15 +1,64 @@
 {
   "entity": {
     "binary_sensor": {
-      "sound_alert": { "default": "mdi:baby-face-outline", "state": { "on": "mdi:emoticon-cry-outline" } }
+      "sound_alert": {
+        "default": "mdi:baby-face-outline",
+        "state": {
+          "on": "mdi:emoticon-cry-outline"
+        }
+      },
+      "baby_present": {
+        "default": "mdi:cradle-outline",
+        "state": {
+          "on": "mdi:cradle"
+        }
+      }
     },
-    "camera": { "camera": { "default": "mdi:cctv" } },
-    "light": { "night_light": { "default": "mdi:lightbulb-night-outline" } },
-    "media_player": { "lullaby": { "default": "mdi:music-note" } },
+    "camera": {
+      "camera": {
+        "default": "mdi:cctv"
+      }
+    },
+    "light": {
+      "night_light": {
+        "default": "mdi:lightbulb-night-outline"
+      }
+    },
+    "media_player": {
+      "lullaby": {
+        "default": "mdi:music-note"
+      }
+    },
     "switch": {
-      "motion_detection": { "default": "mdi:motion-sensor" },
-      "privacy_mode": { "default": "mdi:eye", "state": { "on": "mdi:eye-off" } },
-      "sound_detection": { "default": "mdi:microphone-outline" }
+      "motion_detection": {
+        "default": "mdi:motion-sensor"
+      },
+      "privacy_mode": {
+        "default": "mdi:eye",
+        "state": {
+          "on": "mdi:eye-off"
+        }
+      },
+      "sound_detection": {
+        "default": "mdi:microphone-outline"
+      },
+      "cry_detection": {
+        "default": "mdi:emoticon-cry-outline"
+      },
+      "senseiq": {
+        "default": "mdi:heart-pulse"
+      }
+    },
+    "sensor": {
+      "breathing_rate": {
+        "default": "mdi:lungs"
+      },
+      "sleep_stage": {
+        "default": "mdi:sleep"
+      },
+      "sleep_session": {
+        "default": "mdi:clock-outline"
+      }
     }
   }
 }

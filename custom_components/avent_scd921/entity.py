@@ -7,7 +7,14 @@ from typing import Any
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_DEVICE_NAME, CONF_PRODUCT_ID, DOMAIN, MANUFACTURER, MODEL
+from .const import (
+    CONF_DEVICE_NAME,
+    CONF_PRODUCT_ID,
+    DEFAULT_MODEL,
+    DOMAIN,
+    MANUFACTURER,
+    PRODUCT_MODELS,
+)
 from .coordinator import AventCoordinator
 
 
@@ -25,7 +32,7 @@ class AventEntity(CoordinatorEntity[AventCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.device_id)},
             manufacturer=MANUFACTURER,
-            model=MODEL,
+            model=PRODUCT_MODELS.get(data[CONF_PRODUCT_ID], DEFAULT_MODEL),
             model_id=data[CONF_PRODUCT_ID] or None,
             name=data[CONF_DEVICE_NAME],
             sw_version=coordinator.device_record.get("verSw"),

@@ -22,6 +22,8 @@ from .const import (
     CONF_SIGNING_KEY,
     CONF_UID,
     DPS_ALARM_RECORD,
+    DPS_SENSEIQ_STATUS,
+    DPS_SLEEP_SESSION,
 )
 from .coordinator import AventConfigEntry
 
@@ -64,6 +66,13 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
             "rssi": coordinator.rssi,
         },
+        # Whether the data could be read, not what it says about the baby.
+        "senseiq": {
+            "status": coordinator.senseiq_status is not None,
+            "session": coordinator.senseiq.session is not None,
+        },
         # Data point 212 points at a picture the monitor uploaded.
-        "dps": async_redact_data(coordinator.data, {DPS_ALARM_RECORD}),
+        "dps": async_redact_data(
+            coordinator.data, {DPS_ALARM_RECORD, DPS_SENSEIQ_STATUS, DPS_SLEEP_SESSION}
+        ),
     }

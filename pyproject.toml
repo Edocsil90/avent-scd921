@@ -1,7 +1,7 @@
 [project]
 name = "avent-scd921"
-version = "0.1.0"
-description = "Home Assistant integration for the Philips Avent SCD921 baby monitor"
+version = "0.2.0"
+description = "Home Assistant integration for the Philips Avent SCD971 and SCD921 baby monitors"
 requires-python = ">=3.13"
 license = "MIT"
 

@@ -1,4 +1,4 @@
-"""Constants for the Philips Avent SCD921 integration."""
+"""Constants for the Philips Avent SCD971/SCD921 integration."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Final
 
 DOMAIN: Final = "avent_scd921"
 MANUFACTURER: Final = "Philips Avent"
-MODEL: Final = "SCD921"
+DEFAULT_MODEL: Final = "Connected Baby Monitor"
 
 # --- Config entry data -------------------------------------------------------
 CONF_APP_KEY: Final = "app_key"
@@ -71,14 +71,22 @@ US_REGION_COUNTRIES: Final = frozenset(
     {"AR", "AU", "BR", "CA", "CL", "CO", "MX", "NZ", "US"}
 )
 
-# Product id reported by an SCD921/26. The SCD923 and SCD973 share it, so it
-# recognises the family rather than the exact model.
-SCD921_PRODUCT_IDS: Final = frozenset({"kzm54lhabeeucq5a"})
+# Several models share a product id, so it names the family, not the exact model.
+# The second one was read from an SCD971/26, the first from an SCD921/26.
+PRODUCT_MODELS: Final[dict[str, str]] = {
+    "kzm54lhabeeucq5a": "SCD921/SCD923",
+    "7d9t0rygsm7ztnww": "SCD971/SCD973/SCD974",
+}
+SENSEIQ_PRODUCT_IDS: Final = frozenset({"7d9t0rygsm7ztnww"})
 
 UPDATE_INTERVAL: Final = timedelta(seconds=30)
 RSSI_INTERVAL: Final = timedelta(minutes=5)
 
 # --- Data points (DPS) -------------------------------------------------------
+DPS_SENSEIQ_SWITCH: Final = "1"
+DPS_SENSEIQ_STATUS: Final = "3"
+DPS_SLEEP_SESSION: Final = "4"
+DPS_CRY_SWITCH: Final = "12"
 DPS_MOTION_SWITCH: Final = "134"
 DPS_NIGHT_LIGHT: Final = "138"
 DPS_SOUND_SWITCH: Final = "139"
@@ -131,3 +139,5 @@ LULLABY_ID_BLOCKS: Final = (
     (18768536, -1),
     (19204255, -1),
 )
+# The Premium monitors number the catalogue backwards.
+LULLABY_FALLBACK_BLOCKS: Final[dict[str, int]] = {"7d9t0rygsm7ztnww": 4}

@@ -1,7 +1,7 @@
-# Philips Avent SCD921 Bridge
+# Philips Avent SCD971/SCD921 Bridge
 
-Brings the video of the SCD921 to Home Assistant. It works together with the
-**Philips Avent SCD921** integration and is of no use without it.
+Brings the video of the SCD971 and the SCD921 to Home Assistant. It works together with the
+**Philips Avent SCD971/SCD921** integration and is of no use without it.
 
 ## How to use
 

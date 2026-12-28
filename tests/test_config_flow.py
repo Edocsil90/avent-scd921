@@ -261,3 +261,18 @@ async def test_options(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == options
     assert type(entry.options["rtsp_port"]) is int
+
+
+async def test_keys_copied_from_a_file(hass: HomeAssistant, cloud: MagicMock) -> None:
+    """Quotes, spaces and line breaks around the pieces of a key do not matter."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    first, second = SIGNING_KEY[:20], SIGNING_KEY[20:]
+    pasted = f'(\n    "{first}"\n    "{second}"\n)'
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**APP, "app_key": '"appkey"', "signing_key": pasted}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], ACCOUNT)
+    assert result["data"]["signing_key"] == SIGNING_KEY
+    assert result["data"]["app_key"] == "appkey"

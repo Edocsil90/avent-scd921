@@ -1,6 +1,6 @@
 {
   "domain": "avent_scd921",
-  "name": "Philips Avent SCD921",
+  "name": "Philips Avent SCD971/SCD921",
   "codeowners": ["@Edocsil90"],
   "config_flow": true,
   "dependencies": ["ffmpeg", "stream"],
@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/Edocsil90/avent-scd921/issues",
   "loggers": ["custom_components.avent_scd921"],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

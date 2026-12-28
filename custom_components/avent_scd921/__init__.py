@@ -1,4 +1,4 @@
-"""The Philips Avent SCD921 integration."""
+"""The Philips Avent SCD971/SCD921 integration."""
 
 from __future__ import annotations
 

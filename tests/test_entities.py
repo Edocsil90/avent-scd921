@@ -59,7 +59,7 @@ async def test_registry(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     assert all(entry.unique_id.startswith(DEVICE_ID) for entry in entries)
     (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), loaded.entry_id)
     assert device.identifiers == {(DOMAIN, DEVICE_ID)}
-    assert (device.model, device.sw_version) == ("SCD921", "1.4.0")
+    assert (device.model, device.sw_version) == ("SCD921/SCD923", "1.4.0")
 
 
 async def test_sensors(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
