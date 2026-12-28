@@ -17,7 +17,7 @@ from custom_components.avent_scd921.camera import AventCamera, grab_keyframe
 
 from .conftest import DEVICE_ID
 
-CAMERA = "camera.quarto_do_bebe_camera"
+CAMERA = "camera.nursery_camera"
 GRAB = "custom_components.avent_scd921.camera.grab_keyframe"
 
 

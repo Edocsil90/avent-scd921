@@ -21,7 +21,7 @@ from custom_components.avent_scd921.const import DOMAIN
 
 from .conftest import DEVICE_ID
 
-PREFIX = "quarto_do_bebe"
+PREFIX = "nursery"
 LIGHT = f"light.{PREFIX}_night_light"
 PLAYER = f"media_player.{PREFIX}_lullabies"
 SOUND = f"binary_sensor.{PREFIX}_sound_or_crying"

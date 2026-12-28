@@ -1,209 +1,209 @@
-# Philips Avent SCD921 para Home Assistant
+# Philips Avent SCD921 for Home Assistant
 
-Integração (HACS) e bridge de vídeo para o intercomunicador **Philips Avent Connected Baby Monitor SCD921**. Mostra a câmara, a temperatura e os alertas no Home Assistant, e controla a luz noturna, as canções de embalar e o modo Privacidade, pela rede local sempre que possível.
+A Home Assistant integration (HACS) and a video bridge for the **Philips Avent Connected Baby Monitor SCD921**. They bring the camera, the temperature and the alerts into Home Assistant, and control the night light, the lullabies and privacy mode, over the local network whenever possible.
 
-*English: a Home Assistant integration (HACS) and an RTSP video bridge for the Philips Avent SCD921 baby monitor. The interface is available in English and Portuguese.*
+The interface is available in English and Portuguese.
 
 > [!WARNING]
-> Projeto não oficial, sem ligação à Philips nem à Tuya. **Não substitui a unidade dos pais nem a vigilância de um adulto.** Um alerta pode chegar tarde ou não chegar.
+> This is an unofficial project, not affiliated with Philips or Tuya. **It does not replace the parent unit or the supervision of an adult.** An alert can arrive late or not at all.
 
 > [!NOTE]
-> Versão 0.1.0. Foi testada com uma cloud, um broker MQTT e um intercomunicador **simulados**, e ainda não com um SCD921 real. Se tiver um, os relatos são bem-vindos.
+> Version 0.1.0. It has been tested with a **simulated** cloud, MQTT broker and monitor, and not yet with a real SCD921. If you have one, reports are welcome.
 
-## O que inclui
+## What you get
 
-| Entidade | Para que serve | Data point |
+| Entity | What it does | Data point |
 |---|---|---|
-| Câmara | Vídeo H.264 e áudio em direto; imagens para notificações | — |
-| Temperatura ambiente | °C | 207 |
-| Sinal Wi-Fi | dBm, lido da cloud ([limitações](#limitações)) | — |
-| Luz noturna | Ligar, desligar e brilho | 138, 158 |
-| Canções de embalar | Leitor multimédia: tocar, pausar, parar, faixas 1 a 15, volume | 201, 202, 209 |
-| Modo Privacidade | Desliga a câmara | 237 |
-| Deteção de som, deteção de movimento | Ligam os detetores do aparelho | 139, 134 |
-| Som ou choro, movimento | Alertas, com tempo de espera configurável | 141, 250, 212 |
+| Camera | Live H.264 video and audio; still pictures for notifications | — |
+| Room temperature | °C | 207 |
+| Wi-Fi signal | dBm, read from the cloud (see [Limitations](#limitations)) | — |
+| Night light | On, off and brightness | 138, 158 |
+| Lullabies | Media player: play, pause, stop, tracks 1 to 15, volume | 201, 202, 209 |
+| Privacy mode | Turns the camera off | 237 |
+| Sound detection, Motion detection | Turn on the detectors of the monitor | 139, 134 |
+| Sound or crying, Motion | Alerts, with a configurable cooldown | 141, 250, 212 |
 
-O modelo suportado é o **SCD921** (product id `kzm54lhabeeucq5a`). O SCD923 e o SCD973 partilham este id e podem funcionar, mas não são o objetivo do projeto; para eles existe o [aventproxy](https://github.com/thekoma/aventproxy).
+The supported model is the **SCD921** (product id `kzm54lhabeeucq5a`). The SCD923 and SCD973 share this id and may work, but this project does not target them; for those there is [aventproxy](https://github.com/thekoma/aventproxy).
 
-## Como funciona
+## How it works
 
 ```
                     ┌──────────────── Home Assistant ────────────────┐
- SCD921 ◄─ TCP 6668 ┤ integração avent_scd921 ─► .avent_bridge_state.json
+ SCD921 ◄─ TCP 6668 ┤ avent_scd921 integration ─► .avent_bridge_state.json
    │                └──────▲──────────────────────────────┬──────────┘
    │                       │ RTSP :38554                  │ fsnotify
    └── WebRTC (H.264) ──► avent-bridge ◄──────────────────┘
                            │
-                           └─ MQTT/HTTPS ─ cloud (só para negociar a sessão)
+                           └─ MQTT/HTTPS ─ cloud (only to negotiate the session)
 ```
 
-- **Controlo:** os comandos vão diretamente ao aparelho (protocolo Tuya 3.3 ou 3.4, AES). Se falharem, seguem pela cloud.
-- **Estado:** o aparelho envia as alterações pela rede local, e a cloud é consultada a cada 30 segundos. Sem internet, os controlos continuam a funcionar, mesmo que o Home Assistant reinicie.
-- **Vídeo:** a sessão é negociada pela cloud, mas a imagem vem diretamente do aparelho quando estão na mesma rede. O registo da bridge diz `path=direct` ou `path=relay`. A câmara só transmite enquanto alguém está a ver.
+- **Control:** commands go straight to the monitor (Tuya protocol 3.3 or 3.4, AES). If that fails, they go through the cloud.
+- **State:** the monitor pushes changes over the local network, and the cloud is polled every 30 seconds. Without internet the controls keep working, even if Home Assistant restarts.
+- **Video:** the session is negotiated through the cloud, but the picture comes straight from the monitor when both are on the same network. The log of the bridge says `path=direct` or `path=relay`. The camera only streams while somebody is watching.
 
-## Instalação
+## Installation
 
-Precisa do Home Assistant 2026.2 ou posterior, de Docker para a bridge, e da conta da aplicação Baby Monitor+.
+You need Home Assistant 2026.2 or later, Docker for the bridge, and your Baby Monitor+ account.
 
-### 1. Integração
+### 1. Integration
 
-1. No HACS, abra **⋮ → Repositórios personalizados**, adicione o endereço deste repositório com o tipo *Integração* e instale-a.
-2. Reinicie o Home Assistant.
-3. Em **Definições → Dispositivos e serviços → Adicionar integração**, escolha **Philips Avent SCD921**.
+1. In HACS, open **⋮ → Custom repositories**, add the address of this repository with the type *Integration*, and install it.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and choose **Philips Avent SCD921**.
 
-Sem o HACS, copie `custom_components/avent_scd921` para a pasta `custom_components` da configuração.
+Without HACS, copy `custom_components/avent_scd921` to the `custom_components` folder of your configuration.
 
-### 2. Bridge de vídeo
+### 2. Video bridge
 
 ```bash
 git clone https://github.com/Edocsil90/avent-scd921.git
 cd avent-scd921
-cp .env.example .env      # indique a pasta de configuração em HA_CONFIG
+cp .env.example .env      # set HA_CONFIG to your configuration folder
 docker compose up -d --build
 docker compose logs -f avent-bridge
 ```
 
-A bridge espera pelo ficheiro `.avent_bridge_state.json`, que a integração cria, e deteta sozinha as alterações.
+The bridge waits for `.avent_bridge_state.json`, which the integration creates, and picks up changes by itself.
 
 ### Proxmox
 
-**Home Assistant Container num LXC.** É o caso mais simples: corra a bridge no mesmo LXC, com `HA_CONFIG` a apontar para a pasta de configuração. O LXC precisa de `nesting=1` para o Docker. Para uma instalação de teste com tudo incluído: `docker compose --profile homeassistant up -d --build`.
+**Home Assistant Container in an LXC.** This is the simplest case: run the bridge in the same LXC, with `HA_CONFIG` pointing to the configuration folder. The LXC needs `nesting=1` for Docker. For a test installation with everything included: `docker compose --profile homeassistant up -d --build`.
 
-**Home Assistant OS numa VM.** A bridge corre noutro LXC e lê a pasta de configuração por Samba:
+**Home Assistant OS in a VM.** The bridge runs in a separate LXC and reads the configuration folder over Samba:
 
-1. Instale o add-on *Samba share* no Home Assistant.
-2. No anfitrião Proxmox, monte a partilha (um LXC sem privilégios não o consegue fazer):
+1. Install the *Samba share* add-on in Home Assistant.
+2. Mount the share on the Proxmox host, because an unprivileged LXC cannot do it:
    ```bash
    mkdir -p /mnt/ha-config
-   # /root/.ha-smb contém username=... e password=..., com permissões 600
-   echo '//IP_DO_HA/config /mnt/ha-config cifs credentials=/root/.ha-smb,uid=100000,gid=100000,file_mode=0600,dir_mode=0700,ro,_netdev 0 0' >> /etc/fstab
+   # /root/.ha-smb holds username=... and password=..., with mode 600
+   echo '//HA_IP/config /mnt/ha-config cifs credentials=/root/.ha-smb,uid=100000,gid=100000,file_mode=0600,dir_mode=0700,ro,_netdev 0 0' >> /etc/fstab
    mount /mnt/ha-config
-   pct set ID_DO_LXC -mp0 /mnt/ha-config,mp=/opt/homeassistant/config,ro=1
+   pct set LXC_ID -mp0 /mnt/ha-config,mp=/opt/homeassistant/config,ro=1
    ```
-   O `uid=100000` é o root visto de um LXC sem privilégios; num LXC privilegiado use `uid=0,gid=0`.
-3. Nas opções da integração, mude **Endereço da bridge de vídeo** para o IP do LXC.
+   `uid=100000` is how the host sees root in an unprivileged LXC; for a privileged one use `uid=0,gid=0`.
+3. In the options of the integration, set **Address of the video bridge** to the IP address of the LXC.
 
-As notificações do sistema de ficheiros não atravessam uma partilha de rede, por isso a bridge também verifica o ficheiro a cada 15 segundos.
+File system notifications do not cross a network share, so the bridge also checks the file every 15 seconds.
 
-## Configuração
+## Configuration
 
-### Credenciais da aplicação
+### Application credentials
 
-A cloud só aceita pedidos assinados com as credenciais da aplicação móvel. Este repositório não as inclui, e o assistente pede-as uma vez:
+The cloud only accepts requests signed with the credentials of the mobile application. This repository does not include them, and the setup asks for them once:
 
-| Campo | Conteúdo |
+| Field | Content |
 |---|---|
-| Chave da aplicação | `appKey`, 20 caracteres |
-| Chave de assinatura | `{pacote}_{SHA-256 do certificado}_{chave embutida}_{segredo da aplicação}` |
-| Chave de canal | `chKey`, 8 caracteres |
+| App key | `appKey`, 20 characters |
+| Signing key | `{package}_{certificate SHA-256}_{embedded key}_{app secret}` |
+| Channel key | `chKey`, 8 characters |
 
-O projeto aventproxy explica o que são e como as obter a partir da aplicação: veja o [extrator](https://github.com/thekoma/aventproxy/tree/main/tools/apk-key-extractor) e as [notas sobre a API](https://github.com/thekoma/aventproxy/blob/main/TUYA_API_RE.md).
+The aventproxy project explains what they are and how to get them from the application: see its [extractor](https://github.com/thekoma/aventproxy/tree/main/tools/apk-key-extractor) and its [API notes](https://github.com/thekoma/aventproxy/blob/main/TUYA_API_RE.md).
 
-### Conta
+### Account
 
-| Campo | Conteúdo |
+| Field | Content |
 |---|---|
-| Região | Europa, Américas ou China: onde a conta foi criada |
-| Indicativo telefónico | Do país escolhido ao criar a conta; `351` para Portugal |
-| E-mail e palavra-passe | Os da aplicação Baby Monitor+ |
-| Guardar a palavra-passe | Ver [renovação da sessão](#renovação-da-sessão) |
+| Region | Europe, Americas or China: where the account was created |
+| Country calling code | Of the country chosen when the account was created, for example `351` for Portugal |
+| E-mail and password | Those of the Baby Monitor+ app |
+| Save the password | See [Session renewal](#session-renewal) |
 
-Se a cloud pedir um código de verificação, este chega por e-mail e o assistente pede-o a seguir. Para um segundo intercomunicador, repita a configuração.
+If the cloud asks for a verification code, it arrives by e-mail and the setup asks for it next. To add a second monitor, run the setup again.
 
-### Opções
+### Options
 
-| Opção | Predefinição | Efeito |
+| Option | Default | Effect |
 |---|---|---|
-| Endereço e porta da bridge | `127.0.0.1`, `38554` | Onde o Home Assistant vai buscar o vídeo |
-| Proteger o stream com palavra-passe | sim | Sem ela, qualquer pessoa na rede pode ver a câmara |
-| Endereço IP do intercomunicador | automático | Preencha se a descoberta automática não funcionar |
-| Tempo de espera dos alertas | 30 s | Quanto tempo o sensor fica ligado depois do último alerta |
-| Intervalo entre imagens | 30 s | Durante quanto tempo se reutiliza uma imagem quando ninguém está a ver |
+| Address and port of the video bridge | `127.0.0.1`, `38554` | Where Home Assistant gets the video |
+| Protect the stream with a password | on | Without it, anyone on the network can watch the camera |
+| IP address of the monitor | automatic | Set it if automatic discovery does not work |
+| Alert cooldown | 30 s | How long a sensor stays on after the last alert |
+| Snapshot interval | 30 s | How long a still picture is reused while nobody is watching |
 
-### Renovação da sessão
+### Session renewal
 
-A cloud não oferece um token de renovação: uma sessão nova exige a palavra-passe e, normalmente, um código por e-mail.
+The cloud has no refresh token: a new session takes the password and, usually, a code sent by e-mail.
 
-- **Com a palavra-passe guardada**, a integração inicia sessão sozinha quando a anterior expira. Se a cloud exigir um código, pede-o a si.
-- **Sem ela**, o Home Assistant mostra o pedido para iniciar sessão novamente.
+- **With the password saved**, the integration signs in by itself when the session expires. If the cloud demands a code, Home Assistant asks you for it.
+- **Without it**, Home Assistant asks you to sign in again.
 
-Em ambos os casos, o controlo local continua enquanto espera. A palavra-passe guardada fica sem encriptação em `.storage` e nas cópias de segurança, por isso a opção vem desligada.
+Local control continues in the meantime. A saved password is stored unencrypted in `.storage` and in your backups, so the option is off by default.
 
-## Exemplos
+## Examples
 
-Os nomes das entidades dependem do nome do aparelho e do idioma; confirme-os na página do dispositivo.
+The entity names depend on the name of your monitor and on your language; check them on the device page.
 
-**Notificação com imagem quando há choro:**
+**Notification with a picture when the baby cries:**
 
 ```yaml
 triggers:
   - trigger: state
-    entity_id: binary_sensor.quarto_som_ou_choro
+    entity_id: binary_sensor.nursery_sound_or_crying
     to: "on"
 actions:
   - action: camera.snapshot
-    target: { entity_id: camera.quarto_camara }
-    data: { filename: /config/www/bebe.jpg }
-  - action: notify.mobile_app_telemovel
+    target: { entity_id: camera.nursery_camera }
+    data: { filename: /config/www/baby.jpg }
+  - action: notify.mobile_app_phone
     data:
-      title: Som no quarto do bebé
-      message: "Temperatura: {{ states('sensor.quarto_temperatura_ambiente') }} °C"
-      data: { image: /local/bebe.jpg }
+      title: Sound in the nursery
+      message: "Temperature: {{ states('sensor.nursery_room_temperature') }} °C"
+      data: { image: /local/baby.jpg }
 ```
 
-Os ficheiros em `/config/www` ficam acessíveis sem autenticação a quem chegar ao Home Assistant e souber o endereço.
+Files in `/config/www` can be opened without signing in by anyone who can reach Home Assistant and knows the address.
 
-**Ruído branco (faixa 10) a volume baixo:**
+**White noise (track 10) at a low volume:**
 
 ```yaml
 actions:
   - action: media_player.volume_set
-    target: { entity_id: media_player.quarto_cancoes_de_embalar }
+    target: { entity_id: media_player.nursery_lullabies }
     data: { volume_level: 0.2 }
   - action: media_player.play_media
-    target: { entity_id: media_player.quarto_cancoes_de_embalar }
+    target: { entity_id: media_player.nursery_lullabies }
     data: { media_content_type: music, media_content_id: "10" }
 ```
 
-**Frigate, VLC ou go2rtc:** o endereço é `rtsp://homeassistant:PALAVRA-PASSE@IP:38554/ID`. A palavra-passe e o ID estão em `.avent_bridge_state.json`. Um cliente permanente como o Frigate mantém a câmara sempre a transmitir.
+**Frigate, VLC or go2rtc:** the address is `rtsp://homeassistant:PASSWORD@IP:38554/ID`. The password and the ID are in `.avent_bridge_state.json`. A permanent client such as Frigate keeps the camera streaming all the time.
 
-## Limitações
+## Limitations
 
-- **Ver a câmara pode interromper uma canção.** O aventproxy observou que uma sessão WebRTC pausa a canção que está a tocar. As imagens dos painéis também abrem uma sessão: aumente o *intervalo entre imagens* se isso o incomodar.
-- **Alertas repetidos podem perder-se sem ligação local.** O SCD921 comunica os alertas com um texto fixo, sem hora, que a cloud conserva. Se o alerta só chegar pela cloud, um segundo igual não se distingue do primeiro.
-- **Choro e som não se distinguem** no firmware 1.4.0: ambos chegam como som. O atributo `alert_type` indica `cry` se o firmware o disser.
-- **O sinal Wi-Fi pode não mudar.** Vários modelos devolvem sempre −75 dBm.
-- **Só os protocolos locais 3.3 e 3.4.** Se o aparelho anunciar o 3.5, o registo diz isso e tudo funciona pela cloud.
-- **O vídeo precisa da cloud** para começar, embora não para continuar.
-- **Sem áudio bidirecional.**
-- **Sem som no leitor HLS** do Home Assistant, que não aceita PCMU. Por WebRTC (o go2rtc incluído no Home Assistant), o formato é suportado.
+- **Watching the camera can interrupt a lullaby.** aventproxy found that a WebRTC session pauses the lullaby that is playing. Pictures on dashboards open a session too: raise the *snapshot interval* if this bothers you.
+- **Repeated alerts can get lost without the local connection.** The SCD921 reports alerts as a fixed text without a time, and the cloud keeps that text. If alerts only arrive through the cloud, a second one looks the same as the first.
+- **Crying and sound are not told apart** on firmware 1.4.0: both arrive as sound. The `alert_type` attribute says `cry` if the firmware does.
+- **The Wi-Fi signal may never change.** Several models always return −75 dBm.
+- **Only the local protocols 3.3 and 3.4.** If the monitor announces 3.5, the log says so and everything goes through the cloud.
+- **Video needs the cloud** to start, though not to continue.
+- **No two-way audio.**
+- **No sound in the HLS player** of Home Assistant, which does not accept PCMU. WebRTC (the go2rtc included in Home Assistant) supports the format.
 
-## Resolução de problemas
+## Troubleshooting
 
-| Sintoma | O que verificar |
+| Symptom | What to check |
 |---|---|
-| "A cloud recusou as credenciais da aplicação" | As três credenciais, sem espaços; a chave de assinatura tem quatro partes unidas por `_` |
-| "Esta conta não existe na região escolhida" | A região e o indicativo com que a conta foi criada |
-| Tudo funciona pela cloud | O Home Assistant e o aparelho têm de estar na mesma rede, com as portas UDP 6666 e 6667 abertas para a descoberta. Em alternativa, indique o IP nas opções |
-| Sem vídeo | `docker compose logs avent-bridge`; com `AVENT_LOG_LEVEL=debug` no `.env` há mais detalhe |
-| `path=relay` no registo | A bridge não chega diretamente ao aparelho: confirme `network_mode: host` e o isolamento de clientes no Wi-Fi |
-| Alertas que nunca chegam | Os interruptores de deteção têm de estar ligados |
+| "The cloud refused the application credentials" | The three credentials, without spaces; the signing key has four parts joined with `_` |
+| "This account does not exist in the chosen region" | The region and the calling code the account was created with |
+| Everything goes through the cloud | Home Assistant and the monitor have to be on the same network, with UDP ports 6666 and 6667 open for discovery. Otherwise, set the IP address in the options |
+| No video | `docker compose logs avent-bridge`; `AVENT_LOG_LEVEL=debug` in `.env` gives more detail |
+| `path=relay` in the log | The bridge cannot reach the monitor directly: check `network_mode: host` and the client isolation of your Wi-Fi |
+| Alerts that never arrive | The detection switches have to be on |
 
-Para comunicar um problema, junte o ficheiro de **⋮ → Transferir diagnósticos** do dispositivo. As chaves, a sessão, a conta e os endereços são removidos.
+To report a problem, attach the file from **⋮ → Download diagnostics** on the device page. Keys, session, account and addresses are removed from it.
 
-## Segurança
+## Security
 
-- `.avent_bridge_state.json` contém uma sessão ativa da sua conta. Só o dono o pode ler, mas também vai nas cópias de segurança do Home Assistant.
-- O RTSP protege a palavra-passe (Digest), mas não encripta o vídeo. Não abra a porta 38554 à internet.
-- O contentor corre sem capacidades, com o sistema de ficheiros só de leitura, e vê a pasta de configuração do Home Assistant só para leitura.
+- `.avent_bridge_state.json` holds a live session of your account. Only its owner can read it, but it is also part of the Home Assistant backups.
+- RTSP protects the password (Digest) but does not encrypt the video. Do not open port 38554 to the internet.
+- The container runs without capabilities and on a read-only file system, and sees the Home Assistant configuration folder read-only.
 
-## Remover
+## Removal
 
-1. Em **Definições → Dispositivos e serviços**, elimine a integração. A sessão é apagada do disco.
+1. In **Settings → Devices & services**, delete the integration. This erases the session from the disk.
 2. `docker compose down --rmi local`
-3. Remova a integração no HACS e reinicie o Home Assistant.
+3. Remove the integration in HACS and restart Home Assistant.
 
-## Desenvolvimento
+## Development
 
 ```bash
 python3.14 -m venv .venv && . .venv/bin/activate
@@ -212,10 +212,10 @@ pytest --cov && ruff check . && mypy
 cd bridge && go vet ./... && go test -race ./...
 ```
 
-`tests/conftest.py` simula o aparelho na rede local, e `bridge/internal/fake` simula a cloud, o broker e a câmara. O código segue as regras da [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/); `quality_scale.yaml` regista a autoavaliação. Só o projeto Home Assistant atribui níveis, e apenas a integrações do core.
+`tests/conftest.py` simulates the monitor on the local network, and `bridge/internal/fake` simulates the cloud, the broker and the camera. The code follows the rules of the [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/); `quality_scale.yaml` holds the self-assessment. Only the Home Assistant project awards tiers, and only to core integrations.
 
-## Créditos
+## Credits
 
-A investigação do protocolo e a documentação dos data points são do [aventproxy](https://github.com/thekoma/aventproxy), de thekoma e colaboradores (MIT). O código deste repositório foi escrito de novo. Os vetores de teste do protocolo local vêm do [tinytuya](https://github.com/jasonacox/tinytuya).
+The protocol research and the data point documentation come from [aventproxy](https://github.com/thekoma/aventproxy), by thekoma and contributors (MIT). The code in this repository was written anew. The test vectors of the local protocol come from [tinytuya](https://github.com/jasonacox/tinytuya).
 
-Licença [MIT](LICENSE).
+[MIT](LICENSE) license.

@@ -38,7 +38,7 @@ from custom_components.avent_scd921.tuya_lan import LanError
 from .conftest import DEVICE_ID, DPS, ENTRY_DATA, LOCAL_KEY, SESSION, FakeMonitor
 
 EXPIRED = CloudAuthError("USER_SESSION_LOSS", "")
-TEMPERATURE = "sensor.quarto_do_bebe_room_temperature"
+TEMPERATURE = "sensor.nursery_room_temperature"
 
 
 async def tick(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:

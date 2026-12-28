@@ -198,7 +198,7 @@ class AventConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(APP_SCHEMA, suggested),
             errors=errors,
             description_placeholders={
-                "docs": f"{integration.documentation}#credenciais-da-aplicação"
+                "docs": f"{integration.documentation}#application-credentials"
             },
         )
 

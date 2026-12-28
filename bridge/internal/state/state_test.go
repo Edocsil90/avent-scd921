@@ -9,13 +9,13 @@ import (
 	"time"
 )
 
-const valid = `{"version": 1, "devices": [{"device_id": "bf01", "name": "Quarto",
+const valid = `{"version": 1, "devices": [{"device_id": "bf01", "name": "Nursery",
 	"rtsp": {"username": "homeassistant", "password": "p"},
 	"cloud": {"api_host": "a1.example", "signing_key": "k", "sid": "SID"}}]}`
 
 func TestParse(t *testing.T) {
 	devices, err := Parse([]byte(valid))
-	if err != nil || len(devices) != 1 || devices[0].Name != "Quarto" || devices[0].Cloud.SID != "SID" {
+	if err != nil || len(devices) != 1 || devices[0].Name != "Nursery" || devices[0].Cloud.SID != "SID" {
 		t.Fatal(devices, err)
 	}
 	for name, data := range map[string]string{

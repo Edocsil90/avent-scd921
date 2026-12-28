@@ -73,7 +73,7 @@ async def test_full_flow(hass: HomeAssistant, cloud: MagicMock) -> None:
         flow_id, {"mfa_code": " 123456 "}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Quarto do bebé"
+    assert result["title"] == "Nursery"
     assert result["result"].unique_id == DEVICE_ID
     cloud.async_login.assert_awaited_with("parent@example.com", "hunter2", "123456")
     data = result["data"]

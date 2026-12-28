@@ -353,7 +353,7 @@ func (w *World) play(peer *webrtc.PeerConnection, video, audio *webrtc.TrackLoca
 // Device describes the monitor the way the state file does.
 func (w *World) Device(password string) state.Device {
 	return state.Device{
-		ID: w.DeviceID, Name: "Quarto", Cloud: w.Session,
+		ID: w.DeviceID, Name: "Nursery", Cloud: w.Session,
 		RTSP: state.RTSP{Username: "homeassistant", Password: password},
 	}
 }

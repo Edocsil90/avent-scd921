@@ -39,7 +39,7 @@ ENTRY_DATA: dict[str, Any] = {
     "uid": "uid-1",
     "api_host": "a1.tuyaeu.com",
     "mqtt_host": "m1.tuyaeu.com",
-    "device_name": "Quarto do bebé",
+    "device_name": "Nursery",
     "local_key": LOCAL_KEY,
     "product_id": "kzm54lhabeeucq5a",
     "rtsp_password": "rtsp/secret",
@@ -80,7 +80,7 @@ def _custom_integrations(enable_custom_integrations: None) -> None:
 def entry(hass: HomeAssistant) -> MockConfigEntry:
     config_entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Quarto do bebé",
+        title="Nursery",
         unique_id=DEVICE_ID,
         data=dict(ENTRY_DATA),
         options={"alert_cooldown": 30},
@@ -96,7 +96,7 @@ def cloud() -> Generator[MagicMock]:
     api.async_get_device = AsyncMock(
         side_effect=lambda _: {
             "devId": DEVICE_ID,
-            "name": "Quarto do bebé",
+            "name": "Nursery",
             "productId": "kzm54lhabeeucq5a",
             "localKey": LOCAL_KEY,
             "isOnline": True,
