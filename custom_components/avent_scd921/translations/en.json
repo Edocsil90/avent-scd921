@@ -1,0 +1,207 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Application credentials",
+        "description": "The cloud only accepts requests signed with the credentials of the mobile application. They do not ship with this integration. [Where to find them]({docs})",
+        "data": {
+          "app_key": "App key",
+          "signing_key": "Signing key",
+          "ch_key": "Channel key (chKey)"
+        },
+        "data_description": {
+          "app_key": "The application key, 20 characters.",
+          "signing_key": "The complete key: package name, certificate SHA-256, embedded key and app secret, joined with underscores.",
+          "ch_key": "The channel key of the application, 8 characters."
+        }
+      },
+      "account": {
+        "title": "Baby Monitor+ account",
+        "description": "Sign in with the account you use in the Philips Avent Baby Monitor+ app.",
+        "data": {
+          "region": "Region",
+          "country_code": "Country calling code",
+          "email": "E-mail",
+          "password": "Password",
+          "remember_password": "Save the password"
+        },
+        "data_description": {
+          "region": "The data centre that holds the account.",
+          "country_code": "The phone code of the country chosen when the account was created, for example 351.",
+          "email": "The e-mail address of the account.",
+          "password": "The password of the account.",
+          "remember_password": "Lets Home Assistant renew an expired session by itself, unless the account asks for a code. The password is stored unencrypted in the Home Assistant configuration and its backups."
+        }
+      },
+      "mfa": {
+        "title": "Verification code",
+        "description": "A code was sent to {email}.",
+        "data": {
+          "mfa_code": "Code"
+        },
+        "data_description": {
+          "mfa_code": "The code in the e-mail. It expires after a few minutes."
+        }
+      },
+      "device": {
+        "title": "Choose the monitor",
+        "description": "The account has several devices, or one this integration does not recognise as an SCD921.",
+        "data": {
+          "device": "Monitor"
+        },
+        "data_description": {
+          "device": "The device to add. Run the setup again to add another one."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The session of {email} expired.",
+        "data": {
+          "password": "Password",
+          "remember_password": "Save the password"
+        },
+        "data_description": {
+          "password": "The password of the account.",
+          "remember_password": "Lets Home Assistant renew an expired session by itself, unless the account asks for a code. The password is stored unencrypted in the Home Assistant configuration and its backups."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The cloud could not be reached.",
+      "cloud_error": "The cloud refused the request: {error}",
+      "invalid_app_credentials": "The cloud refused the application credentials ({error}).",
+      "invalid_auth": "The e-mail or the password is wrong.",
+      "invalid_mfa": "The code is wrong or expired.",
+      "invalid_signing_key": "The key needs four parts joined with underscores.",
+      "wrong_region": "This account does not exist in the chosen region ({error})."
+    },
+    "abort": {
+      "already_configured": "This monitor is already set up.",
+      "no_devices": "The account has no devices.",
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "The settings were changed.",
+      "wrong_account": "That account does not own this monitor."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "rtsp_host": "Address of the video bridge",
+          "rtsp_port": "Port of the video bridge",
+          "rtsp_auth": "Protect the stream with a password",
+          "lan_host": "IP address of the monitor",
+          "alert_cooldown": "Alert cooldown",
+          "snapshot_interval": "Snapshot interval"
+        },
+        "data_description": {
+          "rtsp_host": "127.0.0.1 when the bridge runs on the same machine as Home Assistant.",
+          "rtsp_port": "The port the bridge listens on.",
+          "rtsp_auth": "Without it, anyone on the network can watch the camera.",
+          "lan_host": "Leave empty to find the monitor automatically.",
+          "alert_cooldown": "How long a sound or motion sensor stays on after the last alert.",
+          "snapshot_interval": "How long a still picture is reused while nobody watches. Taking a new one wakes the camera."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "eu": "Europe",
+        "us": "Americas",
+        "cn": "China"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "sound_alert": {
+        "name": "Sound or crying",
+        "state_attributes": {
+          "alert_type": {
+            "name": "Alert type",
+            "state": {
+              "cry": "Crying",
+              "sound": "Sound"
+            }
+          },
+          "last_alert": {
+            "name": "Last alert"
+          }
+        }
+      },
+      "motion_alert": {
+        "name": "Motion",
+        "state_attributes": {
+          "alert_type": {
+            "name": "Alert type",
+            "state": {
+              "motion": "Motion"
+            }
+          },
+          "last_alert": {
+            "name": "Last alert"
+          }
+        }
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Camera",
+        "state_attributes": {
+          "rtsp_path": {
+            "name": "RTSP path"
+          }
+        }
+      }
+    },
+    "light": {
+      "night_light": {
+        "name": "Night light"
+      }
+    },
+    "media_player": {
+      "lullaby": {
+        "name": "Lullabies"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Room temperature"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      }
+    },
+    "switch": {
+      "motion_detection": {
+        "name": "Motion detection"
+      },
+      "privacy_mode": {
+        "name": "Privacy mode"
+      },
+      "sound_detection": {
+        "name": "Sound detection"
+      }
+    }
+  },
+  "exceptions": {
+    "bridge_state_failed": {
+      "message": "The file for the video bridge could not be written: {error}"
+    },
+    "cloud_unavailable": {
+      "message": "Neither the cloud nor the local network reaches the monitor: {error}"
+    },
+    "command_failed": {
+      "message": "The command did not reach the monitor: {error}"
+    },
+    "session_expired": {
+      "message": "The cloud session expired."
+    },
+    "unknown_track": {
+      "message": "There is no lullaby {track}. Use a number from 1 to 15 or a name."
+    }
+  }
+}

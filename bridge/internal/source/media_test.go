@@ -1,0 +1,155 @@
+package source
+
+import (
+	"testing"
+	"time"
+
+	"github.com/pion/rtp"
+)
+
+func TestClock(t *testing.T) {
+	epoch := time.Now()
+	c := clock{rate: 90000, epoch: epoch}
+	at := func(ms int) time.Time { return epoch.Add(time.Duration(ms) * time.Millisecond) }
+	for _, step := range []struct {
+		name string
+		in   uint32
+		ms   int
+		want uint32
+	}{
+		{"the first follows the wall clock", 4_000_000_000, 100, 9000},
+		{"the spacing of the monitor wins over jitter", 4_000_003_600, 155, 12600},
+		{"one frame has one time", 4_000_003_600, 160, 12600},
+		{"a new session continues", 5, 2000, 180000},
+		{"a jump ahead is cut", 90_000_000, 2040, 183600},
+		{"it never goes back", 6, 2040, 183601},
+	} {
+		if got := c.stamp(step.in, at(step.ms)); got != step.want {
+			t.Errorf("%s: %d, want %d", step.name, got, step.want)
+		}
+	}
+}
+
+func TestReorder(t *testing.T) {
+	var r reorder
+	now := time.Now()
+	push := func(number uint16, after time.Duration) (got []uint16, lost bool) {
+		now = now.Add(after)
+		ready, lost := r.push(&rtp.Packet{Header: rtp.Header{SequenceNumber: number}}, now)
+		for _, packet := range ready {
+			got = append(got, packet.SequenceNumber)
+		}
+		return got, lost
+	}
+	for _, step := range []struct {
+		number uint16
+		after  time.Duration
+		want   []uint16
+		lost   bool
+	}{
+		{65534, 0, []uint16{65534}, false},
+		{0, 0, nil, false}, // early, across the end of the range
+		{65535, 0, []uint16{65535, 0}, false},
+		{65535, 0, nil, false}, // a duplicate
+		{2, 0, nil, false},
+		{3, 200 * time.Millisecond, []uint16{2, 3}, true}, // 1 never came
+		{1, 0, nil, false},                                // now it is too late
+	} {
+		got, lost := push(step.number, step.after)
+		if len(got) != len(step.want) || lost != step.lost {
+			t.Fatalf("%d: %v %v, want %v %v", step.number, got, lost, step.want, step.lost)
+		}
+		for i := range got {
+			if got[i] != step.want[i] {
+				t.Fatalf("%d: %v, want %v", step.number, got, step.want)
+			}
+		}
+	}
+}
+
+type recorder struct {
+	video, audio []*rtp.Packet
+	parameters   int
+}
+
+func (r *recorder) Parameters(_, _ []byte)   { r.parameters++ }
+func (r *recorder) Video(packet *rtp.Packet) { r.video = append(r.video, packet) }
+func (r *recorder) Audio(packet *rtp.Packet) { r.audio = append(r.audio, packet) }
+
+func TestVideo(t *testing.T) {
+	sink := &recorder{}
+	media := NewMedia(sink)
+	var number uint16
+	send := func(timestamp uint32, marker bool, payload ...byte) (bool, bool) {
+		number++
+		return media.Video(&rtp.Packet{
+			Header: rtp.Header{SequenceNumber: number, Timestamp: timestamp, Marker: marker}, Payload: payload,
+		}, time.Now())
+	}
+	if err := media.Reset(); err != nil {
+		t.Fatal(err)
+	}
+	send(1, false, 0x67, 1, 2, 3) // SPS
+	send(1, false, 0x68, 4)       // PPS
+	if keyframe, lost := send(1, true, 0x65, 9); !keyframe || lost {
+		t.Fatal("no keyframe")
+	}
+	if sink.parameters != 1 || len(sink.video) != 1 {
+		t.Fatal(sink.parameters, len(sink.video))
+	}
+
+	// A later keyframe without parameter sets gets the known ones.
+	send(3601, true, 0x65, 9)
+	last := sink.video[len(sink.video)-1]
+	if last.Payload[0]&0x1F != 24 || len(last.Payload) < 1+2+4+2+2+2+2 {
+		t.Fatalf("the parameter sets are missing: %x", last.Payload)
+	}
+
+	// Two packets get lost. The frame they belong to does not go out.
+	count := len(sink.video)
+	number += 2
+	send(7201, false, 0x61, 1)
+	time.Sleep(maxHold + 10*time.Millisecond)
+	if _, lost := send(7201, true, 0x61, 2); !lost {
+		t.Fatal("the loss went unnoticed")
+	}
+	if len(sink.video) != count {
+		t.Fatal("a damaged frame went out")
+	}
+	send(10801, true, 0x61, 3)
+	if len(sink.video) != count+1 {
+		t.Fatal("the frame after it is missing")
+	}
+
+	// The next session starts at other numbers; the stream goes on.
+	previous := sink.video[len(sink.video)-1]
+	number = 40000
+	if err := media.Reset(); err != nil {
+		t.Fatal(err)
+	}
+	send(99, true, 0x61, 4)
+	next := sink.video[len(sink.video)-1]
+	if next.SequenceNumber != previous.SequenceNumber+1 || int32(next.Timestamp-previous.Timestamp) <= 0 {
+		t.Fatalf("%v after %v", next.Header, previous.Header)
+	}
+}
+
+func TestAudio(t *testing.T) {
+	sink := &recorder{}
+	media := NewMedia(sink)
+	if err := media.Reset(); err != nil {
+		t.Fatal(err)
+	}
+	packet := func(number uint16) *rtp.Packet {
+		return &rtp.Packet{Header: rtp.Header{SequenceNumber: number}, Payload: []byte{0xD5}}
+	}
+	media.Audio(packet(1), false, time.Now())
+	media.Audio(packet(2), true, time.Now())
+	if sink.audio[0].Payload[0] != 0xD5 {
+		t.Error("µ-law was changed")
+	}
+	// 0xD5 is silence in A-law, which µ-law writes as 0xFF or a step away.
+	if got := sink.audio[1].Payload[0]; got < 0xFC && got != 0x7F {
+		t.Errorf("A-law silence became %#x", got)
+	}
+}

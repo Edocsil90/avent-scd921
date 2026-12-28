@@ -1,0 +1,15 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "sound_alert": { "default": "mdi:baby-face-outline", "state": { "on": "mdi:emoticon-cry-outline" } }
+    },
+    "camera": { "camera": { "default": "mdi:cctv" } },
+    "light": { "night_light": { "default": "mdi:lightbulb-night-outline" } },
+    "media_player": { "lullaby": { "default": "mdi:music-note" } },
+    "switch": {
+      "motion_detection": { "default": "mdi:motion-sensor" },
+      "privacy_mode": { "default": "mdi:eye", "state": { "on": "mdi:eye-off" } },
+      "sound_detection": { "default": "mdi:microphone-outline" }
+    }
+  }
+}

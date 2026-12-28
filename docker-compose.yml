@@ -1,0 +1,42 @@
+# The video bridge, next to Home Assistant.
+#
+#   docker compose up -d --build                          only the bridge
+#   docker compose --profile homeassistant up -d --build  with Home Assistant
+services:
+  avent-bridge:
+    build: ./bridge
+    image: avent-scd921-bridge:local
+    container_name: avent-bridge
+    restart: unless-stopped
+    # WebRTC needs the real addresses of the machine to reach the monitor
+    # directly instead of over a relay in the cloud.
+    network_mode: host
+    user: "${PUID:-0}:${PGID:-0}"
+    volumes:
+      # The folder, not the file: the integration replaces the file, and a mount
+      # of the file alone would keep showing the first one.
+      - ${HA_CONFIG:-./config}:/config:ro
+    environment:
+      AVENT_STATE_FILE: /config/.avent_bridge_state.json
+      AVENT_RTSP_ADDRESS: 0.0.0.0:38554
+      AVENT_IDLE_TIMEOUT: 30s
+      AVENT_LOG_LEVEL: ${AVENT_LOG_LEVEL:-info}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "3" }
+
+  homeassistant:
+    profiles: [homeassistant]
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${HA_CONFIG:-./config}:/config
+      - ./custom_components/avent_scd921:/config/custom_components/avent_scd921:ro
+    environment:
+      TZ: ${TZ:-Europe/Lisbon}

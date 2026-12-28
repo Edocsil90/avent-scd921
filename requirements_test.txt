@@ -1,0 +1,13 @@
+# Home Assistant 2026.10, on Python 3.14.
+pytest-homeassistant-custom-component==0.13.375
+# What the components this integration depends on install at run time.
+PyTurboJPEG==1.8.3
+av>=19.0.2
+ha-ffmpeg==3.2.2
+habluetooth==7.1.2
+numpy==2.3.2
+infrared-protocols==10.1.0
+rf-protocols==4.3.0
+
+mypy==2.5.0
+ruff==0.17.8

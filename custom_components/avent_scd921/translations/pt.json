@@ -1,0 +1,207 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Credenciais da aplicação",
+        "description": "A cloud só aceita pedidos assinados com as credenciais da aplicação móvel. Esta integração não as inclui. [Onde as encontrar]({docs})",
+        "data": {
+          "app_key": "Chave da aplicação (appKey)",
+          "signing_key": "Chave de assinatura",
+          "ch_key": "Chave de canal (chKey)"
+        },
+        "data_description": {
+          "app_key": "A chave da aplicação, com 20 caracteres.",
+          "signing_key": "A chave completa: nome do pacote, SHA-256 do certificado, chave embutida e segredo da aplicação, unidos por sublinhados.",
+          "ch_key": "A chave de canal da aplicação, com 8 caracteres."
+        }
+      },
+      "account": {
+        "title": "Conta Baby Monitor+",
+        "description": "Inicie sessão com a conta que usa na aplicação Philips Avent Baby Monitor+.",
+        "data": {
+          "region": "Região",
+          "country_code": "Indicativo telefónico do país",
+          "email": "E-mail",
+          "password": "Palavra-passe",
+          "remember_password": "Guardar a palavra-passe"
+        },
+        "data_description": {
+          "region": "O centro de dados onde a conta está alojada.",
+          "country_code": "O indicativo do país escolhido quando a conta foi criada, por exemplo 351.",
+          "email": "O endereço de e-mail da conta.",
+          "password": "A palavra-passe da conta.",
+          "remember_password": "Permite ao Home Assistant renovar sozinho uma sessão expirada, exceto se a conta pedir um código. A palavra-passe fica guardada sem encriptação na configuração do Home Assistant e nas cópias de segurança."
+        }
+      },
+      "mfa": {
+        "title": "Código de verificação",
+        "description": "Foi enviado um código para {email}.",
+        "data": {
+          "mfa_code": "Código"
+        },
+        "data_description": {
+          "mfa_code": "O código que recebeu por e-mail. Expira ao fim de alguns minutos."
+        }
+      },
+      "device": {
+        "title": "Escolher o intercomunicador",
+        "description": "A conta tem vários dispositivos, ou um que esta integração não reconhece como SCD921.",
+        "data": {
+          "device": "Intercomunicador"
+        },
+        "data_description": {
+          "device": "O dispositivo a adicionar. Repita a configuração para adicionar outro."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Iniciar sessão novamente",
+        "description": "A sessão de {email} expirou.",
+        "data": {
+          "password": "Palavra-passe",
+          "remember_password": "Guardar a palavra-passe"
+        },
+        "data_description": {
+          "password": "A palavra-passe da conta.",
+          "remember_password": "Permite ao Home Assistant renovar sozinho uma sessão expirada, exceto se a conta pedir um código. A palavra-passe fica guardada sem encriptação na configuração do Home Assistant e nas cópias de segurança."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Não foi possível contactar a cloud.",
+      "cloud_error": "A cloud recusou o pedido: {error}",
+      "invalid_app_credentials": "A cloud recusou as credenciais da aplicação ({error}).",
+      "invalid_auth": "O e-mail ou a palavra-passe estão errados.",
+      "invalid_mfa": "O código está errado ou expirou.",
+      "invalid_signing_key": "A chave precisa de quatro partes unidas por sublinhados.",
+      "wrong_region": "Esta conta não existe na região escolhida ({error})."
+    },
+    "abort": {
+      "already_configured": "Este intercomunicador já está configurado.",
+      "no_devices": "A conta não tem dispositivos.",
+      "reauth_successful": "Sessão iniciada novamente.",
+      "reconfigure_successful": "As definições foram alteradas.",
+      "wrong_account": "Este intercomunicador não pertence a essa conta."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções",
+        "data": {
+          "rtsp_host": "Endereço da bridge de vídeo",
+          "rtsp_port": "Porta da bridge de vídeo",
+          "rtsp_auth": "Proteger o stream com palavra-passe",
+          "lan_host": "Endereço IP do intercomunicador",
+          "alert_cooldown": "Tempo de espera dos alertas",
+          "snapshot_interval": "Intervalo entre imagens"
+        },
+        "data_description": {
+          "rtsp_host": "127.0.0.1 quando a bridge corre na mesma máquina que o Home Assistant.",
+          "rtsp_port": "A porta onde a bridge está à escuta.",
+          "rtsp_auth": "Sem ela, qualquer pessoa na rede pode ver a câmara.",
+          "lan_host": "Deixe vazio para encontrar o intercomunicador automaticamente.",
+          "alert_cooldown": "Quanto tempo um sensor de som ou movimento fica ligado depois do último alerta.",
+          "snapshot_interval": "Durante quanto tempo se reutiliza uma imagem enquanto ninguém está a ver. Obter uma nova acorda a câmara."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "eu": "Europa",
+        "us": "Américas",
+        "cn": "China"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "sound_alert": {
+        "name": "Som ou choro",
+        "state_attributes": {
+          "alert_type": {
+            "name": "Tipo de alerta",
+            "state": {
+              "cry": "Choro",
+              "sound": "Som"
+            }
+          },
+          "last_alert": {
+            "name": "Último alerta"
+          }
+        }
+      },
+      "motion_alert": {
+        "name": "Movimento",
+        "state_attributes": {
+          "alert_type": {
+            "name": "Tipo de alerta",
+            "state": {
+              "motion": "Movimento"
+            }
+          },
+          "last_alert": {
+            "name": "Último alerta"
+          }
+        }
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Câmara",
+        "state_attributes": {
+          "rtsp_path": {
+            "name": "Caminho RTSP"
+          }
+        }
+      }
+    },
+    "light": {
+      "night_light": {
+        "name": "Luz noturna"
+      }
+    },
+    "media_player": {
+      "lullaby": {
+        "name": "Canções de embalar"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Temperatura ambiente"
+      },
+      "wifi_signal": {
+        "name": "Sinal Wi-Fi"
+      }
+    },
+    "switch": {
+      "motion_detection": {
+        "name": "Deteção de movimento"
+      },
+      "privacy_mode": {
+        "name": "Modo Privacidade"
+      },
+      "sound_detection": {
+        "name": "Deteção de som"
+      }
+    }
+  },
+  "exceptions": {
+    "bridge_state_failed": {
+      "message": "Não foi possível escrever o ficheiro da bridge de vídeo: {error}"
+    },
+    "cloud_unavailable": {
+      "message": "Nem a cloud nem a rede local chegam ao intercomunicador: {error}"
+    },
+    "command_failed": {
+      "message": "O comando não chegou ao intercomunicador: {error}"
+    },
+    "session_expired": {
+      "message": "A sessão da cloud expirou."
+    },
+    "unknown_track": {
+      "message": "Não existe a canção {track}. Use um número de 1 a 15 ou um nome."
+    }
+  }
+}

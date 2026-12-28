@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+/config/
+.env
+/bridge/avent-bridge
+# Holds a live cloud session.
+.avent_bridge_state.json

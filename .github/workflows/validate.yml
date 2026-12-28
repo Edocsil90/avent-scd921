@@ -1,0 +1,87 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hacs:
+    name: HACS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  integration:
+    name: Integration, Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.13", requirements: requirements_test_min.txt }
+          - { python: "3.14", requirements: requirements_test.txt }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements_test*.txt
+      - run: pip install -r ${{ matrix.requirements }}
+      - run: pytest --cov --cov-fail-under=95
+      - name: Lint and types
+        if: matrix.python == '3.14'
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy
+
+  bridge:
+    name: Bridge
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: bridge/go.mod
+          cache-dependency-path: bridge/go.sum
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Checksums against sum.golang.org
+        run: |
+          cp go.sum /tmp/go.sum
+          rm go.sum
+          go mod tidy
+          diff /tmp/go.sum go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+      - uses: docker/setup-buildx-action@v4
+      - name: Image for amd64 and arm64
+        uses: docker/build-push-action@v7
+        with:
+          context: bridge
+          platforms: linux/amd64,linux/arm64
+          push: false

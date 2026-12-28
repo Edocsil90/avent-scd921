@@ -1,0 +1,6 @@
+Dockerfile
+.dockerignore
+avent-bridge
+**/*_test.go
+**/testdata
+internal/fake
