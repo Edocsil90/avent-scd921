@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/bluenviron/gortsplib/v5"
+	"github.com/bluenviron/gortsplib/v5/pkg/auth"
 	"github.com/bluenviron/gortsplib/v5/pkg/base"
 	"github.com/bluenviron/gortsplib/v5/pkg/liberrors"
 
@@ -39,6 +40,9 @@ func (s *Server) Start() error {
 		RTSPAddress: s.Address,
 		// A keyframe at full resolution takes some 200 packets at once.
 		WriteQueueSize: 1024,
+		// Not Basic, which the library also offers by default: it sends the
+		// password almost in the clear. Not SHA-256, which ffmpeg cannot do.
+		AuthMethods: []auth.Method{auth.MethodDigestMD5},
 	}
 	return s.rtsp.Start()
 }

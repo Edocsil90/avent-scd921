@@ -1,7 +1,10 @@
-# Home Assistant 2026.2, the oldest supported, on Python 3.13.
-pytest-homeassistant-custom-component==0.13.316
-PyTurboJPEG==1.8.0
-av==16.0.1
+# Home Assistant 2026.7, the oldest supported: earlier versions have critical
+# vulnerabilities. Its test helpers still come from the community package.
+pytest-homeassistant-custom-component==0.13.344
+PyTurboJPEG==1.8.3
+av==17.0.1
 ha-ffmpeg==3.2.2
-habluetooth==5.8.0
+habluetooth==6.25.1
 numpy==2.3.2
+infrared-protocols==6.3.0
+rf-protocols==4.3.0

@@ -15,14 +15,6 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
-from pytest_homeassistant_custom_component.components.diagnostics import (
-    get_diagnostics_for_config_entry,
-)
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.avent_scd921.api_cloud import (
     CloudApiError,
@@ -36,6 +28,12 @@ from custom_components.avent_scd921.coordinator import _reported_track_id
 from custom_components.avent_scd921.tuya_lan import LanError
 
 from .conftest import DEVICE_ID, DPS, ENTRY_DATA, LOCAL_KEY, SESSION, FakeMonitor
+from .helpers import (
+    ClientSessionGenerator,
+    MockConfigEntry,
+    async_fire_time_changed,
+    get_diagnostics_for_config_entry,
+)
 
 EXPIRED = CloudAuthError("USER_SESSION_LOSS", "")
 TEMPERATURE = "sensor.nursery_room_temperature"

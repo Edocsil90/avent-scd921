@@ -15,11 +15,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.avent_scd921.api_cloud import CloudSession
 from custom_components.avent_scd921.const import DOMAIN
 from custom_components.avent_scd921.tuya_lan import pack_frame, read_frame
+
+from .helpers import MockConfigEntry
 
 DEVICE_ID = "bf0000000000000000ab"
 LOCAL_KEY = "0123456789abcdef"

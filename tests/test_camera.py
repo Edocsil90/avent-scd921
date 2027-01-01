@@ -11,11 +11,11 @@ from homeassistant.components.camera import async_get_image, async_get_stream_so
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.avent_scd921.camera import AventCamera, grab_keyframe
 
 from .conftest import DEVICE_ID
+from .helpers import MockConfigEntry
 
 CAMERA = "camera.nursery_camera"
 GRAB = "custom_components.avent_scd921.camera.grab_keyframe"

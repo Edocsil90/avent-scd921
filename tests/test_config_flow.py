@@ -9,7 +9,6 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.avent_scd921.api_cloud import (
     CloudApiError,
@@ -23,6 +22,7 @@ from custom_components.avent_scd921.api_cloud import (
 from custom_components.avent_scd921.const import DOMAIN
 
 from .conftest import DEVICE_ID, ENTRY_DATA, SESSION, SIGNING_KEY
+from .helpers import MockConfigEntry
 
 APP = {"app_key": " appkey ", "signing_key": SIGNING_KEY, "ch_key": "chkey"}
 ACCOUNT = {

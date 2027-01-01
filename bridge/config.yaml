@@ -2,7 +2,7 @@
 # Dockerfile next to this file, so a change of the bridge needs a new version
 # here to reach the users.
 name: Philips Avent SCD971/SCD921 Bridge
-version: "0.1.0"
+version: "0.1.1"
 slug: avent_scd921_bridge
 description: Video of the Philips Avent SCD971 and SCD921 baby monitors, for its integration
 url: https://github.com/Edocsil90/avent-scd921
