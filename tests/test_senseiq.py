@@ -10,7 +10,6 @@ from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.avent_scd921.senseiq import (
     SenseIqTracker,
@@ -21,6 +20,7 @@ from custom_components.avent_scd921.senseiq import (
 )
 
 from .conftest import DPS, ENTRY_DATA, LOCAL_KEY
+from .helpers import MockConfigEntry
 
 PREMIUM = "7d9t0rygsm7ztnww"
 START = 1_789_409_794

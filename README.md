@@ -8,7 +8,7 @@ The interface is available in English and Portuguese.
 > This is an unofficial project, not affiliated with Philips or Tuya. **It does not replace the parent unit or the supervision of an adult.** An alert can arrive late or not at all.
 
 > [!NOTE]
-> Version 0.2.0. On a real **SCD971/26** (firmware 1.5.0), signing in, the temperature, the state of the monitor and the video work. Local control, the alerts, the lullabies and SenseIQ have only been tested against a **simulated** monitor so far. Nobody has tried a real SCD921 yet. Reports are welcome.
+> Version 0.2.1. On a real **SCD971/26** (firmware 1.5.0), signing in, the temperature, the state of the monitor and the video work. Local control, the alerts, the lullabies and SenseIQ have only been tested against a **simulated** monitor so far. Nobody has tried a real SCD921 yet. Reports are welcome.
 
 ## What you get
 
@@ -60,7 +60,7 @@ Models that share a product id look the same to the integration. For other model
 
 ## Installation
 
-You need Home Assistant 2026.2 or later and your Baby Monitor+ account. There are two parts: the **integration**, and the **video bridge**, which only the camera needs.
+You need Home Assistant 2026.7 or later (earlier versions have critical security flaws) and your Baby Monitor+ account. There are two parts: the **integration**, and the **video bridge**, which only the camera needs.
 
 ### 1. Integration
 
@@ -235,9 +235,12 @@ To report a problem, attach the file from **⋮ → Download diagnostics** on th
 
 ## Security
 
-- `.avent_bridge_state.json` holds a live session of your account. Only its owner can read it, but it is also part of the Home Assistant backups.
-- RTSP protects the password (Digest) but does not encrypt the video. Do not open port 38554 to the internet.
+- `.avent_bridge_state.json` holds a live session of your account. Only its owner can read it, but it is also part of the Home Assistant backups: encrypt them, and never share the file or a backup.
+- The bridge only accepts Digest logins, so the RTSP password does not cross the network in the clear. The video itself is not encrypted. Do not open port 38554 to the internet.
 - The bridge sees the Home Assistant configuration folder read-only. With Docker Compose it also runs without capabilities and on a read-only file system.
+- It runs as root, because only root can read the state file. `PUID` and `PGID` in `.env` change that if another user owns your configuration folder.
+
+Found a vulnerability? See the [security policy](SECURITY.md).
 
 ## Removal
 

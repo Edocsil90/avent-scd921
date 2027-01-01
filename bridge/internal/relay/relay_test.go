@@ -1,7 +1,9 @@
 package relay
 
 import (
+	"bufio"
 	_ "embed"
+	"encoding/base64"
 	"net"
 	"strings"
 	"sync"
@@ -203,6 +205,51 @@ func TestAccess(t *testing.T) {
 	server.Update([]state.Device{world.Device("")})
 	if _, err := watch(t, world.URL(server.Address, "")); err != nil {
 		t.Errorf("without a password: %v", err)
+	}
+}
+
+// The password must never cross the network in a form that can be read back.
+func TestOnlyDigest(t *testing.T) {
+	world, server := start(t, time.Second)
+	address, err := base.ParseURL(world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := address.User.Username()
+	address.User = nil
+	conn, err := net.Dial("tcp", server.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	reader := bufio.NewReader(conn)
+	describe := func(header base.Header) base.Response {
+		request, err := base.Request{Method: base.Describe, URL: address, Header: header}.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Write(request); err != nil {
+			t.Fatal(err)
+		}
+		var response base.Response
+		if err := response.Unmarshal(reader); err != nil {
+			t.Fatal(err)
+		}
+		return response
+	}
+	response := describe(base.Header{"CSeq": {"1"}})
+	offered := response.Header["WWW-Authenticate"]
+	if response.StatusCode != base.StatusUnauthorized || len(offered) != 1 || !strings.HasPrefix(offered[0], "Digest ") {
+		t.Errorf("status %d, offered %q", response.StatusCode, offered)
+	}
+	login := base64.StdEncoding.EncodeToString([]byte(user + ":" + password))
+	response = describe(base.Header{"CSeq": {"2"}, "Authorization": {"Basic " + login}})
+	if response.StatusCode != base.StatusUnauthorized {
+		t.Errorf("the right password over Basic got status %d", response.StatusCode)
+	}
+	if world.Offers.Load() != 0 {
+		t.Error("a refused client woke the camera")
 	}
 }
 

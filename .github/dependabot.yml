@@ -1,0 +1,38 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: gomod
+    directory: /bridge
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    groups:
+      bridge: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directory: /bridge
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    # Stays at the oldest Home Assistant that is supported.
+    exclude-paths: [requirements_test_min.txt]
+    groups:
+      tests: { patterns: ["*"] }
+    # Home Assistant decides these versions. They change by hand, together with it.
+    ignore:
+      - dependency-name: PyTurboJPEG
+      - dependency-name: av
+      - dependency-name: ha-ffmpeg
+      - dependency-name: numpy
+      - dependency-name: infrared-protocols
+      - dependency-name: rf-protocols

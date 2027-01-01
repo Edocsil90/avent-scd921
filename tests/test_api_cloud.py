@@ -12,7 +12,6 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.avent_scd921.api_cloud import (
     AppCredentials,
@@ -27,6 +26,8 @@ from custom_components.avent_scd921.api_cloud import (
     new_phone_id,
     sign_request,
 )
+
+from .helpers import AiohttpClientMocker, AiohttpClientMockResponse
 
 URL = "https://a1.tuyaeu.com/api.json"
 KEY = rsa.generate_private_key(65537, 2048)
@@ -51,10 +52,6 @@ class Cloud:
         mocker.post("https://a1.tuyaus.com/api.json", side_effect=self._answer)
 
     async def _answer(self, method: str, url: Any, data: Any) -> Any:
-        from pytest_homeassistant_custom_component.test_util.aiohttp import (
-            AiohttpClientMockResponse,
-        )
-
         self.requests.append({**data, "host": url.host})
         queue = self.answers.get(data["a"], [CloudApiError("NO_ACTION", "")])
         answer = queue.pop(0) if len(queue) > 1 else queue[0]

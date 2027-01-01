@@ -12,14 +12,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.avent_scd921.const import DOMAIN
 
 from .conftest import DEVICE_ID
+from .helpers import MockConfigEntry, async_fire_time_changed
 
 PREFIX = "nursery"
 LIGHT = f"light.{PREFIX}_night_light"
