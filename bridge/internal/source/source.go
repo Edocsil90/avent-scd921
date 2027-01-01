@@ -23,17 +23,25 @@ import (
 
 const (
 	connectTimeout = 25 * time.Second
-	// mediaTimeout ends a session that connected but sends no video.
+	// mediaTimeout ends a session that connected but gives no pictures.
 	mediaTimeout = 8 * time.Second
-	// A keyframe request travels over UDP and can get lost.
+	// A keyframe request travels over UDP and can get lost, so it is repeated
+	// until a keyframe comes: every second at first, then less often.
 	keyframeRetry    = time.Second
-	keyframeAttempts = 3
+	keyframeAttempts = 5
+	keyframePatience = 5 * time.Second
+	// pictureTimeout is how long packets may come without a picture before a
+	// keyframe is asked for.
+	pictureTimeout = time.Second
 )
 
 // Source is the camera of one monitor.
 type Source struct {
 	Device state.Device
 	Media  *Media
+	// KeyframeInterval is the longest time without a keyframe, or 0 to leave it
+	// to the monitor.
+	KeyframeInterval time.Duration
 
 	// For tests.
 	Client    *tuya.Client
@@ -41,12 +49,12 @@ type Source struct {
 	TLSConfig *tls.Config
 	Loopback  bool
 
-	wanted atomic.Int32
+	wanted atomic.Bool
 }
 
 // RequestKeyframe asks the monitor for a keyframe, because it sends few of its
 // own and a new viewer sees nothing before one.
-func (s *Source) RequestKeyframe() { s.wanted.Store(keyframeAttempts) }
+func (s *Source) RequestKeyframe() { s.wanted.Store(true) }
 
 // Extensions make the offer longer than the monitor accepts.
 var extensions = regexp.MustCompile(`a=extmap[^\r\n]*\r\n`)
@@ -100,6 +108,7 @@ func (s *Source) api() (*webrtc.API, error) {
 // Run holds one WebRTC session and returns why it ended.
 func (s *Source) Run(ctx context.Context) error {
 	log := slog.With("device", s.Device.Name)
+	started := time.Now()
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
@@ -153,13 +162,13 @@ func (s *Source) Run(ctx context.Context) error {
 			cancel(errors.New("the WebRTC connection broke"))
 		}
 	})
-	var lastVideo atomic.Int64
+	var lastPicture atomic.Int64
 	peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
 		log.Debug("track", "codec", track.Codec().MimeType)
 		if track.Kind() == webrtc.RTPCodecTypeAudio {
 			s.readAudio(track)
 		} else {
-			s.readVideo(peer, track, &lastVideo)
+			s.readVideo(peer, track, log, &lastPicture)
 		}
 	})
 
@@ -247,8 +256,8 @@ func (s *Source) Run(ctx context.Context) error {
 		case <-connected:
 			connected = nil
 			timeout.Stop()
-			lastVideo.Store(time.Now().UnixNano())
-			log.Info("connected to the monitor", "path", path(peer))
+			lastPicture.Store(time.Now().UnixNano())
+			log.Info("connected to the monitor", "path", path(peer), "after", time.Since(started).Round(10*time.Millisecond))
 			if err := signal.RequestHD(ctx); err != nil {
 				log.Debug("cannot ask for the full resolution", "error", err)
 			}
@@ -260,33 +269,53 @@ func (s *Source) Run(ctx context.Context) error {
 				return errors.New("the connection to the MQTT broker broke")
 			}
 		case <-watchdog.C:
-			if connected == nil && time.Since(time.Unix(0, lastVideo.Load())) > mediaTimeout {
+			if connected == nil && time.Since(time.Unix(0, lastPicture.Load())) > mediaTimeout {
 				return errors.New("the monitor stopped sending video")
 			}
 		}
 	}
 }
 
-func (s *Source) readVideo(peer *webrtc.PeerConnection, track *webrtc.TrackRemote, last *atomic.Int64) {
+func (s *Source) readVideo(peer *webrtc.PeerConnection, track *webrtc.TrackRemote, log *slog.Logger, lastPicture *atomic.Int64) {
 	var asked time.Time
+	unanswered := 0
+	picture := time.Now()
+	keyframe := picture
+	stats := &s.Media.stats
+	*stats = newStats(picture, s.Media.videoClock)
+	defer func() { stats.report(log, time.Now(), s.Media.videoClock) }()
 	for {
 		packet, _, err := track.ReadRTP()
 		if err != nil {
 			return // the session ended
 		}
 		now := time.Now()
-		last.Store(now.UnixNano())
-		keyframe, lost := s.Media.Video(packet, now)
-		if keyframe {
-			s.wanted.Store(0)
+		out := s.Media.Video(packet, now)
+		if out.Picture {
+			picture = now
+			lastPicture.Store(now.UnixNano())
 		}
-		if lost {
-			s.wanted.CompareAndSwap(0, 1)
+		if out.Keyframe {
+			keyframe, unanswered = now, 0
+			s.wanted.Store(false)
 		}
-		if s.wanted.Load() > 0 && now.Sub(asked) > keyframeRetry {
+		if out.Lost || now.Sub(picture) > pictureTimeout || s.KeyframeInterval > 0 && now.Sub(keyframe) > s.KeyframeInterval {
+			s.wanted.Store(true)
+		}
+		wait := keyframeRetry
+		if unanswered >= keyframeAttempts {
+			wait = keyframePatience
+		}
+		if s.wanted.Load() && now.Sub(asked) > wait {
 			asked = now
-			s.wanted.Add(-1)
-			_ = peer.WriteRTCP([]rtcp.Packet{&rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}})
+			unanswered++
+			stats.requests++
+			if err := peer.WriteRTCP([]rtcp.Packet{&rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}}); err != nil {
+				log.Debug("cannot ask for a keyframe", "error", err)
+			}
+		}
+		if now.Sub(stats.since) > reportInterval {
+			stats.report(log, now, s.Media.videoClock)
 		}
 	}
 }

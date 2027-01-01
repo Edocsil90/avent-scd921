@@ -2,3 +2,9 @@ configuration:
   log_level:
     name: Log level
     description: Choose "debug" to look into a problem.
+  idle_timeout:
+    name: Keep the camera running (seconds)
+    description: How long the camera stays connected after the last viewer leaves. Within that time the picture opens at once. A connected camera uses your network, and can interrupt a lullaby.
+  keyframe_interval:
+    name: Full picture every (seconds)
+    description: How often to ask the monitor for a full picture. HLS and a second screen cannot start without one. A higher value uses less bandwidth, and 0 leaves it to the monitor.

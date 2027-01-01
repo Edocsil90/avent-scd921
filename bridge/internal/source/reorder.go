@@ -20,6 +20,7 @@ type reorder struct {
 	next    uint16
 	held    map[uint16]*rtp.Packet
 	since   time.Time
+	missing int // packets that never came
 }
 
 // push takes a packet and returns those that are ready. lost says that packets
@@ -44,6 +45,7 @@ func (r *reorder) push(packet *rtp.Packet, now time.Time) (ready []*rtp.Packet, 
 				first = number
 			}
 		}
+		r.missing += int(first - r.next)
 		r.next = first
 	}
 	for r.held[r.next] != nil {

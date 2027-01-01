@@ -204,7 +204,7 @@ actions:
     data: { media_content_type: music, media_content_id: "10" }
 ```
 
-**Frigate, VLC or go2rtc:** the address is `rtsp://homeassistant:PASSWORD@IP:38554/ID`. The password and the ID are in `.avent_bridge_state.json`. A permanent client such as Frigate keeps the camera streaming all the time.
+**Frigate, VLC or go2rtc:** the address is `rtsp://homeassistant:PASSWORD@IP:38554/ID`. The password and the ID are in `.avent_bridge_state.json`. A permanent client such as Frigate keeps the camera streaming all the time. In go2rtc 1.10 or later, add `#keyframe=play` to the end of the address, so that a second screen gets a picture at once.
 
 ## Limitations
 
@@ -228,6 +228,7 @@ actions:
 | "This account does not exist in the chosen region" | The region and the calling code the account was created with |
 | Everything goes through the cloud | Home Assistant and the monitor have to be on the same network, with UDP ports 6666 and 6667 open for discovery. Otherwise, set the IP address in the options |
 | No video | The log of the app, or `docker compose logs avent-bridge`. For more detail, set the log level to `debug` in the options of the app or in `.env` |
+| The video stutters or freezes | The `video` line that the log gets every minute. The documentation of the app explains it |
 | `path=relay` in the log | The bridge cannot reach the monitor directly: check that both are on the same network, and the client isolation of your Wi-Fi |
 | Alerts that never arrive | The detection switches have to be on: *Motion detection*, *Sound detection* and *Cry detection* |
 
