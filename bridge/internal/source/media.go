@@ -38,6 +38,15 @@ type Media struct {
 	audioNext  uint16
 	damaged    bool
 	sps, pps   []byte
+	stats      stats
+}
+
+// Outcome says what a packet of the video led to.
+type Outcome struct {
+	// Picture and Keyframe went out to the RTSP clients.
+	Picture, Keyframe bool
+	// Lost video damages the picture until the monitor sends a keyframe.
+	Lost bool
 }
 
 // NewMedia returns a Media that writes to a sink.
@@ -45,7 +54,7 @@ func NewMedia(sink Sink) *Media {
 	epoch := time.Now()
 	return &Media{
 		sink:       sink,
-		videoClock: clock{rate: 90000, epoch: epoch},
+		videoClock: clock{rate: 90000, epoch: epoch, slew: true},
 		audioClock: clock{rate: 8000, epoch: epoch},
 	}
 }
@@ -54,6 +63,7 @@ func NewMedia(sink Sink) *Media {
 // previous one.
 func (m *Media) Reset() error {
 	m.video, m.audio, m.damaged = reorder{}, reorder{}, false
+	m.videoClock.fresh, m.audioClock.fresh = true, true
 	m.decoder = &rtph264.Decoder{PacketizationMode: 1}
 	if err := m.decoder.Init(); err != nil {
 		return err
@@ -65,17 +75,18 @@ func (m *Media) Reset() error {
 	return nil
 }
 
-// Video takes a packet of the monitor. It reports whether a keyframe went out
-// and whether video was lost, in which case the picture stays damaged until the
-// monitor sends a keyframe.
-func (m *Media) Video(packet *rtp.Packet, now time.Time) (keyframe, lost bool) {
+// Video takes a packet of the monitor.
+func (m *Media) Video(packet *rtp.Packet, now time.Time) (out Outcome) {
+	m.stats.bytes += len(packet.Payload)
+	missing := m.video.missing
 	ready, gap := m.video.push(packet, now)
+	m.stats.lost += m.video.missing - missing
 	if gap {
 		// What was collected of the frame lacks a piece, and so does what
 		// follows until the end of that frame.
 		m.decoder = &rtph264.Decoder{PacketizationMode: 1}
 		_ = m.decoder.Init()
-		m.damaged, lost = true, true
+		m.damaged, out.Lost = true, true
 	}
 	for _, packet := range ready {
 		if m.damaged {
@@ -88,19 +99,28 @@ func (m *Media) Video(packet *rtp.Packet, now time.Time) (keyframe, lost bool) {
 		unit, timestamp, err := m.decoder.Decode2(packet)
 		if err != nil {
 			if !errors.Is(err, rtph264.ErrMorePacketsNeeded) {
-				lost = true
+				out.Lost = true
 			}
 			continue
 		}
-		if m.writeUnit(unit, m.videoClock.stamp(timestamp, now)) {
-			keyframe = true
+		picture, keyframe := m.writeUnit(unit, m.videoClock.stamp(timestamp, now))
+		if picture {
+			out.Picture = true
+			m.stats.picture(now)
+		}
+		if keyframe {
+			out.Keyframe = true
+			m.stats.keyframes++
 		}
 	}
-	return keyframe, lost
+	if out.Lost {
+		m.stats.damaged++
+	}
+	return out
 }
 
 // writeUnit sends one frame, with the parameter sets in front of a keyframe.
-func (m *Media) writeUnit(unit [][]byte, timestamp uint32) (keyframe bool) {
+func (m *Media) writeUnit(unit [][]byte, timestamp uint32) (picture, keyframe bool) {
 	var sps, pps []byte
 	for _, nalu := range unit {
 		switch h264.NALUType(nalu[0] & 0x1F) {
@@ -109,7 +129,9 @@ func (m *Media) writeUnit(unit [][]byte, timestamp uint32) (keyframe bool) {
 		case h264.NALUTypePPS:
 			pps = nalu
 		case h264.NALUTypeIDR:
-			keyframe = true
+			picture, keyframe = true, true
+		case h264.NALUTypeNonIDR, h264.NALUTypeDataPartitionA:
+			picture = true
 		}
 	}
 	if sps != nil && pps != nil && !(bytes.Equal(sps, m.sps) && bytes.Equal(pps, m.pps)) {
@@ -121,13 +143,13 @@ func (m *Media) writeUnit(unit [][]byte, timestamp uint32) (keyframe bool) {
 	}
 	packets, err := m.encoder.Encode(unit)
 	if err != nil {
-		return false
+		return false, false
 	}
 	for _, packet := range packets {
 		packet.Timestamp = timestamp
 		m.sink.Video(packet)
 	}
-	return keyframe
+	return picture, keyframe
 }
 
 // Audio takes a packet of the monitor, in A-law or in the µ-law of the stream.

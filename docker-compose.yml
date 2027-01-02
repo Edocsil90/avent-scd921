@@ -19,7 +19,8 @@ services:
     environment:
       AVENT_STATE_FILE: /config/.avent_bridge_state.json
       AVENT_RTSP_ADDRESS: 0.0.0.0:38554
-      AVENT_IDLE_TIMEOUT: 30s
+      AVENT_IDLE_TIMEOUT: ${AVENT_IDLE_TIMEOUT:-30s}
+      AVENT_KEYFRAME_INTERVAL: ${AVENT_KEYFRAME_INTERVAL:-3s}
       AVENT_LOG_LEVEL: ${AVENT_LOG_LEVEL:-info}
     read_only: true
     cap_drop: [ALL]

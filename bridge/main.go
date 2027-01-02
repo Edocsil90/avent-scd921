@@ -38,13 +38,26 @@ func applyOptions(path string) error {
 		return err
 	}
 	var options struct {
-		LogLevel string `json:"log_level"`
+		LogLevel         string `json:"log_level"`
+		IdleTimeout      *int   `json:"idle_timeout"`
+		KeyframeInterval *int   `json:"keyframe_interval"`
 	}
 	if err := json.Unmarshal(data, &options); err != nil {
 		return fmt.Errorf("the options of the app: %w", err)
 	}
 	if options.LogLevel != "" {
-		return os.Setenv("AVENT_LOG_LEVEL", options.LogLevel)
+		if err := os.Setenv("AVENT_LOG_LEVEL", options.LogLevel); err != nil {
+			return err
+		}
+	}
+	for name, seconds := range map[string]*int{
+		"AVENT_IDLE_TIMEOUT": options.IdleTimeout, "AVENT_KEYFRAME_INTERVAL": options.KeyframeInterval,
+	} {
+		if seconds != nil {
+			if err := os.Setenv(name, fmt.Sprintf("%ds", *seconds)); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -85,6 +98,10 @@ func run(address string) error {
 	if err != nil {
 		return fmt.Errorf("AVENT_IDLE_TIMEOUT: %w", err)
 	}
+	keyframes, err := time.ParseDuration(setting("AVENT_KEYFRAME_INTERVAL", "3s"))
+	if err != nil {
+		return fmt.Errorf("AVENT_KEYFRAME_INTERVAL: %w", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -92,7 +109,7 @@ func run(address string) error {
 		Address: address,
 		Idle:    idle,
 		NewRunner: func(device state.Device, media *source.Media) relay.Runner {
-			return &source.Source{Device: device, Media: media}
+			return &source.Source{Device: device, Media: media, KeyframeInterval: keyframes}
 		},
 	}
 	if err := server.Start(); err != nil {

@@ -2,7 +2,7 @@
 # Dockerfile next to this file, so a change of the bridge needs a new version
 # here to reach the users.
 name: Philips Avent SCD971/SCD921 Bridge
-version: "0.1.1"
+version: "0.1.2"
 slug: avent_scd921_bridge
 description: Video of the Philips Avent SCD971 and SCD921 baby monitors, for its integration
 url: https://github.com/Edocsil90/avent-scd921
@@ -24,5 +24,9 @@ environment:
   AVENT_OPTIONS_FILE: /data/options.json
 options:
   log_level: info
+  idle_timeout: 30
+  keyframe_interval: 3
 schema:
   log_level: list(debug|info|warn|error)
+  idle_timeout: int(5,86400)
+  keyframe_interval: int(0,60)

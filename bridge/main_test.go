@@ -28,6 +28,12 @@ func TestApplyOptions(t *testing.T) {
 	if err := applyOptions(path); err != nil || os.Getenv("AVENT_LOG_LEVEL") != "debug" {
 		t.Error(err, os.Getenv("AVENT_LOG_LEVEL"))
 	}
+	t.Setenv("AVENT_IDLE_TIMEOUT", "")
+	t.Setenv("AVENT_KEYFRAME_INTERVAL", "")
+	write(`{"log_level": "debug", "idle_timeout": 300, "keyframe_interval": 0}`)
+	if err := applyOptions(path); err != nil || os.Getenv("AVENT_IDLE_TIMEOUT") != "300s" || os.Getenv("AVENT_KEYFRAME_INTERVAL") != "0s" {
+		t.Error(err, os.Getenv("AVENT_IDLE_TIMEOUT"), os.Getenv("AVENT_KEYFRAME_INTERVAL"))
+	}
 	write(`{}`)
 	if err := applyOptions(path); err != nil || os.Getenv("AVENT_LOG_LEVEL") != "debug" {
 		t.Error("an empty file changed the level")

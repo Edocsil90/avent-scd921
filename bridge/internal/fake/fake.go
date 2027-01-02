@@ -36,10 +36,18 @@ type World struct {
 
 	// Expired makes the cloud refuse the session.
 	Expired atomic.Bool
+	// Refuse makes it answer with an error that may pass.
+	Refuse atomic.Bool
 	// Offers counts the sessions, Ended those the bridge closed properly.
 	Offers, Ended atomic.Int32
 	// Keyframes counts the requests for one.
 	Keyframes atomic.Int32
+	// Sparse makes the monitor send a keyframe at the start and on request only.
+	// Ignore is how many requests get lost on the way.
+	Sparse atomic.Bool
+	Ignore atomic.Int32
+	// Blank makes it send packets that hold no picture.
+	Blank atomic.Bool
 	// HD is set when the bridge asked for the full resolution.
 	HD atomic.Bool
 	// Problem is the first thing the bridge did wrong.
@@ -50,6 +58,7 @@ type World struct {
 	listener net.Listener
 	mu       sync.Mutex
 	peer     *webrtc.PeerConnection
+	asked    atomic.Bool
 	client   net.Conn
 }
 
@@ -124,6 +133,10 @@ func (w *World) serveAPI(out http.ResponseWriter, request *http.Request) {
 	}
 	if w.Expired.Load() {
 		_, _ = fmt.Fprint(out, `{"success":false,"errorCode":"USER_SESSION_LOSS","errorMsg":"expired"}`)
+		return
+	}
+	if w.Refuse.Load() {
+		_, _ = fmt.Fprint(out, `{"success":false,"errorCode":"BUSY","errorMsg":"try later"}`)
 		return
 	}
 	result := "true"
@@ -285,6 +298,9 @@ func (w *World) answer(session, offer string) error {
 			for _, report := range reports {
 				if _, ok := report.(*rtcp.PictureLossIndication); ok {
 					w.Keyframes.Add(1)
+					if w.Ignore.Add(-1) < 0 {
+						w.asked.Store(true)
+					}
 				}
 			}
 		}
@@ -319,6 +335,7 @@ func (w *World) play(peer *webrtc.PeerConnection, video, audio *webrtc.TrackLoca
 	const frame = 40 * time.Millisecond
 	ticker := time.NewTicker(frame)
 	defer ticker.Stop()
+	sent := 0
 	for {
 		reader, err := h264reader.NewReader(bytes.NewReader(w.video))
 		if err != nil {
@@ -330,7 +347,20 @@ func (w *World) play(peer *webrtc.PeerConnection, video, audio *webrtc.TrackLoca
 			if err != nil {
 				break
 			}
-			picture := nal.UnitType == h264reader.NalUnitTypeCodedSliceIdr || nal.UnitType == h264reader.NalUnitTypeCodedSliceNonIdr
+			keyframe := nal.UnitType == h264reader.NalUnitTypeCodedSliceIdr
+			picture := keyframe || nal.UnitType == h264reader.NalUnitTypeCodedSliceNonIdr
+			if w.Sparse.Load() {
+				if w.asked.Swap(false) {
+					sent = 0
+					break // the file starts with a keyframe
+				}
+				if keyframe && sent > 0 {
+					continue
+				}
+			}
+			if picture && w.Blank.Load() {
+				nal.Data = []byte{byte(h264reader.NalUnitTypeSEI), 0x80}
+			}
 			duration := time.Duration(0)
 			if picture {
 				duration = frame
@@ -341,6 +371,7 @@ func (w *World) play(peer *webrtc.PeerConnection, video, audio *webrtc.TrackLoca
 			if !picture {
 				continue
 			}
+			sent++
 			_ = audio.WriteSample(media.Sample{Data: bytes.Repeat([]byte{0xFF}, 320), Duration: frame})
 			<-ticker.C
 			if peer.ConnectionState() == webrtc.PeerConnectionStateClosed {

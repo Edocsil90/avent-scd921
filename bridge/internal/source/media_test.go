@@ -30,6 +30,65 @@ func TestClock(t *testing.T) {
 	}
 }
 
+// pictures runs a clock over 25 pictures a second, each with its time of arrival
+// in milliseconds, and returns the smallest and the largest step that comes out.
+func pictures(c *clock, count int, rate float64, arrival func(ms float64) float64) (least, most, behind float64) {
+	c.rate, c.epoch = 90000, time.Now()
+	least = 1e9
+	var previous uint32
+	for i := range count {
+		ms := float64(i) * 40
+		at := arrival(ms)
+		out := c.stamp(uint32(ms*90*rate), c.epoch.Add(time.Duration(at*1e6)))
+		if i > 0 {
+			step := float64(int32(out-previous)) / 90
+			least, most = min(least, step), max(most, step)
+		}
+		previous = out
+		behind = at - float64(out)/90
+	}
+	return least, most, behind
+}
+
+func TestSmoothClock(t *testing.T) {
+	stall := func(length float64) func(float64) float64 {
+		return func(ms float64) float64 {
+			if ms >= 4000 && ms < 4000+length {
+				return 4000 + length + ms/1000 // all at once
+			}
+			return ms
+		}
+	}
+	for _, test := range []struct {
+		name    string
+		count   int
+		rate    float64
+		arrival func(float64) float64
+	}{
+		{"a stall of half a second", 500, 1, stall(500)},
+		{"a stall of five seconds", 500, 1, stall(5000)},
+		{"a slow monitor, for six hours", 540_000, 0.9998, stall(0)},
+		{"a fast monitor, for six hours", 540_000, 1.0002, stall(0)},
+	} {
+		c := clock{slew: true}
+		least, most, behind := pictures(&c, test.count, test.rate, test.arrival)
+		if least < 39 || most > 41 || c.jumps != 0 || max(behind, -behind) > 100 {
+			t.Errorf("%s: steps of %.1f to %.1f ms, %d jumps, %.0f ms behind", test.name, least, most, c.jumps, behind)
+		}
+	}
+	// Time that the monitor does not count is made up for, once.
+	c := clock{slew: true}
+	_, _, behind := pictures(&c, 500, 1, func(ms float64) float64 {
+		if ms >= 4000 {
+			ms += 3000
+		}
+		return ms
+	})
+	if c.jumps != 1 || max(behind, -behind) > 100 {
+		t.Errorf("after a gap: %d jumps, %.0f ms behind", c.jumps, behind)
+	}
+}
+
 func TestReorder(t *testing.T) {
 	var r reorder
 	now := time.Now()
@@ -80,7 +139,7 @@ func TestVideo(t *testing.T) {
 	sink := &recorder{}
 	media := NewMedia(sink)
 	var number uint16
-	send := func(timestamp uint32, marker bool, payload ...byte) (bool, bool) {
+	send := func(timestamp uint32, marker bool, payload ...byte) Outcome {
 		number++
 		return media.Video(&rtp.Packet{
 			Header: rtp.Header{SequenceNumber: number, Timestamp: timestamp, Marker: marker}, Payload: payload,
@@ -91,7 +150,7 @@ func TestVideo(t *testing.T) {
 	}
 	send(1, false, 0x67, 1, 2, 3) // SPS
 	send(1, false, 0x68, 4)       // PPS
-	if keyframe, lost := send(1, true, 0x65, 9); !keyframe || lost {
+	if out := send(1, true, 0x65, 9); !out.Keyframe || !out.Picture || out.Lost {
 		t.Fatal("no keyframe")
 	}
 	if sink.parameters != 1 || len(sink.video) != 1 {
@@ -110,12 +169,19 @@ func TestVideo(t *testing.T) {
 	number += 2
 	send(7201, false, 0x61, 1)
 	time.Sleep(maxHold + 10*time.Millisecond)
-	if _, lost := send(7201, true, 0x61, 2); !lost {
+	if out := send(7201, true, 0x61, 2); !out.Lost || out.Picture {
 		t.Fatal("the loss went unnoticed")
 	}
 	if len(sink.video) != count {
 		t.Fatal("a damaged frame went out")
 	}
+	if media.stats.lost != 2 || media.stats.damaged != 1 {
+		t.Errorf("%+v", media.stats)
+	}
+	if send(10800, true, 0x06, 1).Picture {
+		t.Error("side information passed for a picture")
+	}
+	count = len(sink.video)
 	send(10801, true, 0x61, 3)
 	if len(sink.video) != count+1 {
 		t.Fatal("the frame after it is missing")

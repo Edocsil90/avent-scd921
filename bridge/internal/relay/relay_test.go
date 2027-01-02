@@ -27,7 +27,7 @@ var video []byte
 
 const password = "p/ss"
 
-func start(t *testing.T, idle time.Duration) (*fake.World, *Server) {
+func start(t *testing.T, idle time.Duration, adjust ...func(*source.Source)) (*fake.World, *Server) {
 	t.Helper()
 	retryDelays = []time.Duration{50 * time.Millisecond}
 	world, err := fake.New(video)
@@ -41,9 +41,13 @@ func start(t *testing.T, idle time.Duration) (*fake.World, *Server) {
 	address := probe.Addr().String()
 	probe.Close()
 	server := &Server{Address: address, Idle: idle, NewRunner: func(device state.Device, media *source.Media) Runner {
-		return &source.Source{
+		result := &source.Source{
 			Device: device, Media: media, Client: world.Client(), Broker: world.Broker, TLSConfig: world.TLS, Loopback: true,
 		}
+		for _, change := range adjust {
+			change(result)
+		}
+		return result
 	}}
 	if err := server.Start(); err != nil {
 		t.Fatal(err)
@@ -186,6 +190,74 @@ func TestStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "video after a rest", func() bool { return third.keyframes.Load() > 0 })
+}
+
+// A program such as go2rtc shows one RTSP connection on many screens, and does
+// not pass on that a new one waits for a keyframe.
+func TestRegularKeyframes(t *testing.T) {
+	world, server := start(t, time.Second, func(s *source.Source) { s.KeyframeInterval = 500 * time.Millisecond })
+	world.Sparse.Store(true)
+	viewer, err := watch(t, world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "regular keyframes", func() bool { return viewer.keyframes.Load() > 4 })
+}
+
+func TestKeyframeUntilItComes(t *testing.T) {
+	world, server := start(t, time.Second)
+	world.Sparse.Store(true)
+	first, err := watch(t, world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "video", func() bool { return first.keyframes.Load() > 0 })
+	time.Sleep(1500 * time.Millisecond) // the requests of the start are over
+
+	world.Ignore.Store(3)
+	count := world.Keyframes.Load()
+	second, err := watch(t, world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a keyframe after lost requests", func() bool { return second.keyframes.Load() > 0 })
+	if asked := world.Keyframes.Load() - count; asked != 4 {
+		t.Errorf("%d requests, want 4", asked)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if asked := world.Keyframes.Load() - count; asked != 4 {
+		t.Error("the bridge kept asking after the keyframe")
+	}
+}
+
+func TestPacketsWithoutPictures(t *testing.T) {
+	world, server := start(t, time.Second)
+	viewer, err := watch(t, world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "video", func() bool { return viewer.keyframes.Load() > 0 })
+	world.Blank.Store(true)
+	eventually(t, "a new session", func() bool { return world.Offers.Load() == 2 })
+	world.Blank.Store(false)
+	count := viewer.keyframes.Load()
+	eventually(t, "video again", func() bool { return viewer.keyframes.Load() > count })
+}
+
+func TestNewViewerDoesNotWait(t *testing.T) {
+	world, server := start(t, time.Minute)
+	retryDelays = []time.Duration{50 * time.Millisecond, time.Hour}
+	world.Refuse.Store(true)
+	if _, err := watch(t, world.URL(server.Address, password)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond) // two attempts failed, the next is far off
+	world.Refuse.Store(false)
+	viewer, err := watch(t, world.URL(server.Address, password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "video for the new viewer", func() bool { return viewer.keyframes.Load() > 0 })
 }
 
 func TestAccess(t *testing.T) {

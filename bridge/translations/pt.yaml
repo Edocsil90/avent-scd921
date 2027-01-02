@@ -2,3 +2,9 @@ configuration:
   log_level:
     name: Nível de registo
     description: Escolha "debug" para investigar um problema.
+  idle_timeout:
+    name: Manter a câmara ligada (segundos)
+    description: Quanto tempo a câmara fica ligada depois de sair o último espectador. Durante esse tempo, a imagem abre logo. Uma câmara ligada usa a sua rede e pode interromper uma canção de embalar.
+  keyframe_interval:
+    name: Imagem completa a cada (segundos)
+    description: De quanto em quanto tempo pedir ao monitor uma imagem completa. O HLS e um segundo ecrã não arrancam sem uma. Um valor mais alto gasta menos rede, e 0 deixa a decisão ao monitor.

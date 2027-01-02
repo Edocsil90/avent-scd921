@@ -47,6 +47,9 @@ type monitor struct {
 	stop    context.CancelFunc
 	done    chan struct{}
 	closed  bool
+
+	// arrived tells a source that waits before its next attempt of a new viewer.
+	arrived chan struct{}
 }
 
 func newMonitor(server *gortsplib.Server, device state.Device, idle time.Duration, create NewRunner) (*monitor, error) {
@@ -55,6 +58,7 @@ func newMonitor(server *gortsplib.Server, device state.Device, idle time.Duratio
 		idle:    idle,
 		video:   &format.H264{PayloadTyp: source.VideoPayloadType, PacketizationMode: 1},
 		viewers: map[*gortsplib.ServerSession]struct{}{},
+		arrived: make(chan struct{}, 1),
 	}
 	m.medias = [2]*description.Media{
 		{Type: description.MediaTypeVideo, Formats: []format.Format{m.video}},
@@ -128,6 +132,10 @@ func (m *monitor) play(session *gortsplib.ServerSession) {
 	m.viewers[session] = struct{}{}
 	m.rest()
 	m.mu.Unlock()
+	select {
+	case m.arrived <- struct{}{}:
+	default:
+	}
 	m.runner.RequestKeyframe()
 }
 
@@ -151,6 +159,10 @@ func (m *monitor) run(ctx context.Context, previous, done chan struct{}) {
 	failures := 0
 	for {
 		log.Info("starting the stream")
+		select {
+		case <-m.arrived: // it is for this attempt
+		default:
+		}
 		started := time.Now()
 		err := m.runner.Run(ctx)
 		if ctx.Err() != nil {
@@ -169,10 +181,22 @@ func (m *monitor) run(ctx context.Context, previous, done chan struct{}) {
 			log.Warn("the stream ended", "reason", err, "retry", delay)
 		}
 		failures++
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(delay):
+		again := time.After(delay)
+		arrived := m.arrived
+		if errors.Is(err, tuya.ErrSession) {
+			arrived = nil
+		}
+		for waiting := true; waiting; {
+			select {
+			case <-ctx.Done():
+				return
+			case <-arrived:
+				// Somebody new waits for a picture: do not take long.
+				arrived = nil
+				again = time.After(min(delay, retryDelays[0]))
+			case <-again:
+				waiting = false
+			}
 		}
 	}
 }
